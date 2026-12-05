@@ -1147,7 +1147,7 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
 
 <!-- MODAL RECIBO DE PAGAMENTO (Financeiro) -->
 <div id="modal-recibo-pag" class="modal-overlay">
-  <div class="modal-content" style="max-width:480px;width:95%;padding:1rem 1.25rem;">
+  <div class="modal-content" style="max-width:780px;width:96%;padding:1rem 1.25rem;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem;">
       <h3 style="font-size:1.05rem;font-weight:700;color:var(--gray-800);"><i class="fas fa-file-invoice-dollar" style="color:#10b981;margin-right:8px;"></i>Recibo de pagamento</h3>
       <button onclick="fecharModal('modal-recibo-pag')" style="background:none;border:none;cursor:pointer;color:var(--gray-400);font-size:1.25rem;"><i class="fas fa-times"></i></button>
@@ -4486,6 +4486,10 @@ function renderFinanceiro() {
       + orf.map(function(o){ return '“'+o.nome+'” ('+fmt(o.valor)+')'; }).join(', ')
       + ' sem revendedora cadastrada com esse nome — por isso não aparece aqui. Confira o nome na aba Revendedores.</div>' + topo;
   }
+  var nQuit = contas.filter(function(c){return Math.abs(c.restante)<=0.005;}).length;
+  if(nQuit) topo = '<div style="display:flex;justify-content:flex-end;gap:6px;align-items:center;font-size:12px;color:var(--gray-500);">Quitadas ('+nQuit+'):'
+    + '<button onclick="_finTodasQuitadas(true)" class="btn-secondary" style="padding:4px 10px;font-size:12px;"><i class="fas fa-expand-alt" style="margin-right:4px;"></i>Expandir</button>'
+    + '<button onclick="_finTodasQuitadas(false)" class="btn-secondary" style="padding:4px 10px;font-size:12px;"><i class="fas fa-compress-alt" style="margin-right:4px;"></i>Recolher</button></div>' + topo;
   set('fin-empty-txt', dir ? 'Nenhuma dívida de venda avulsa' : 'Nenhuma dívida em aberto');
   if (!contas.length) { lista.innerHTML=topo; empty.style.display='block'; return; }
   empty.style.display='none';
@@ -4495,19 +4499,23 @@ function renderFinanceiro() {
     var r = c.rev, rest = c.restante, ehCli = !!r._cliente;
     var corRest = rest>0.005 ? '#ef4444' : '#10b981';
     var rid = String(r.rowId).replace(/'/g,"\\'");
+    var quitada = Math.abs(rest)<=0.005, recolhida = quitada && !_finExp[String(r.rowId)];
     var html = '<div class="card-light" style="padding:1.25rem;">'
-      + '<div style="display:flex;align-items:center;gap:12px;margin-bottom:1rem;flex-wrap:wrap;">'
+      + '<div style="display:flex;align-items:center;gap:12px;margin-bottom:'+(recolhida?'0':'1rem')+';flex-wrap:wrap;">'
+      + (quitada ? '<button onclick="toggleFinConta(\''+rid+'\')" title="'+(recolhida?'Expandir':'Recolher')+'" style="background:none;border:1px solid var(--gray-300);color:var(--gray-600);border-radius:6px;width:28px;height:28px;cursor:pointer;flex-shrink:0;"><i class="fas fa-chevron-'+(recolhida?'right':'down')+'"></i></button>' : '')
       + '<div style="width:40px;height:40px;border-radius:50%;background:'+(ehCli?'#FEF3C7':'#E6F1FB')+';display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:'+(ehCli?'#B45309':'#185FA5')+';flex-shrink:0;">'+(r.Nome||'?').slice(0,2).toUpperCase()+'</div>'
-      + '<div style="flex:1;min-width:140px;"><div style="font-weight:600;font-size:15px;">'+r.Nome+'</div>'+(ehCli?'<div style="font-size:12px;color:var(--gray-500);">Venda avulsa</div>':(r.Contato?'<div style="font-size:12px;color:var(--gray-500);">'+r.Contato+'</div>':''))+'</div>'
+      + '<div style="flex:1;min-width:140px;'+(quitada?'cursor:pointer;':'')+'"'+(quitada?' onclick="toggleFinConta(\''+rid+'\')"':'')+'><div style="font-weight:600;font-size:15px;">'+r.Nome+'</div>'+(recolhida?'<div style="font-size:12px;color:var(--gray-500);">'+c.dividas.length+' dívida(s) · '+c.pagtos.length+' pagamento(s) — toque para expandir</div>':'')+(recolhida?'':ehCli?'<div style="font-size:12px;color:var(--gray-500);">Venda avulsa</div>':(r.Contato?'<div style="font-size:12px;color:var(--gray-500);">'+r.Contato+'</div>':''))+'</div>'
       + '<div style="display:flex;gap:1.25rem;text-align:right;">'
       + '<div><div style="font-size:11px;color:var(--gray-500);">Devido</div><div style="font-size:14px;font-weight:700;color:#ef4444;">'+fmt(c.devido)+'</div></div>'
       + '<div><div style="font-size:11px;color:var(--gray-500);">Pago</div><div style="font-size:14px;font-weight:700;color:#10b981;">'+fmt(c.pago)+'</div></div>'
       + '<div><div style="font-size:11px;color:var(--gray-500);">'+(rest<-0.005?(ehCli?'Crédito dele(a)':'Crédito dela'):'Restante')+'</div><div style="font-size:1.25rem;font-weight:700;color:'+corRest+';">'+(Math.abs(rest)<=0.005?'✓ Quitado':fmt(Math.abs(rest)))+'</div></div>'
       + '</div>'
       + '<div style="display:flex;gap:6px;">'
+      + '<button onclick="resumoFinWhatsApp(\''+rid+'\')" class="btn-secondary" style="padding:6px 10px;font-size:12px;color:#16a34a;border-color:#86efac;" title="Enviar resumo da conta por WhatsApp"><i class="fab fa-whatsapp" style="margin-right:4px;"></i>Resumo</button>'
       + '<button onclick="abrirDividaManual(\''+rid+'\')" class="btn-secondary" style="padding:6px 10px;font-size:12px;" title="Acrescentar uma dívida (ex.: item sem etiqueta)"><i class="fas fa-plus" style="margin-right:4px;"></i>Dívida</button>'
       + '<button onclick="abrirRecebimento(\''+rid+'\')" class="btn-primary" style="padding:6px 12px;font-size:12px;"><i class="fas fa-hand-holding-usd" style="margin-right:4px;"></i>Receber</button>'
       + '</div></div>'
+      + '<div style="display:'+(recolhida?'none':'block')+';">'
       // Dívidas
       + '<div style="font-size:11px;font-weight:700;color:#ef4444;text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px;">Dívidas</div>'
       + '<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:1rem;"><thead><tr style="background:var(--gray-50);">'
@@ -4534,9 +4542,23 @@ function renderFinanceiro() {
         + '<td style="padding:7px 10px;text-align:right;white-space:nowrap;">'+(p.legado?'':'<button onclick="abrirReciboPagamento(\''+rid+'\',\''+p.lancId+'\')" title="Recibo de pagamento" style="background:none;border:1px solid #86efac;color:#16a34a;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:12px;margin-right:4px;"><i class="fas fa-file-invoice-dollar"></i></button>')+'<button onclick="editarPagtoFin(\''+rid+'\','+pi+')" title="Editar" style="background:none;border:1px solid #93c5fd;color:#2563eb;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:12px;margin-right:4px;"><i class="fas fa-pen"></i></button>'+(p.legado?'':'<button onclick="excluirPagtoFin(\''+rid+'\','+pi+')" title="Excluir" style="background:none;border:1px solid #fca5a5;color:#dc2626;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:12px;"><i class="fas fa-trash"></i></button>')+'</td></tr>';
     });
     if(!c.pagtos.length) html += '<tr><td colspan="4" style="padding:8px 10px;color:var(--gray-400);font-size:12px;">Nenhum pagamento ainda.</td></tr>';
-    html += '</tbody></table></div>';
+    html += '</tbody></table></div></div>';
     return html;
   }).join('');
+}
+// Contas quitadas ficam recolhidas (só o cabeçalho); clicar na seta ou no nome expande/recolhe. A escolha fica guardada no aparelho.
+var _finExp = {};
+try{ _finExp = JSON.parse(localStorage.getItem('luxus_fin_exp')||'{}')||{}; }catch(e){ _finExp = {}; }
+function toggleFinConta(rid){
+  var k=String(rid); if(_finExp[k]) delete _finExp[k]; else _finExp[k]=true;
+  try{ localStorage.setItem('luxus_fin_exp', JSON.stringify(_finExp)); }catch(e){}
+  renderFinanceiro();
+}
+function _finTodasQuitadas(expandir){
+  var contas=(_finModo==='dir'?_clientesAvulsos():revendedores).map(_contaDe).filter(_temMovimento);
+  contas.forEach(function(c){ if(Math.abs(c.restante)<=0.005){ if(expandir) _finExp[String(c.rev.rowId)]=true; else delete _finExp[String(c.rev.rowId)]; } });
+  try{ localStorage.setItem('luxus_fin_exp', JSON.stringify(_finExp)); }catch(e){}
+  renderFinanceiro();
 }
 // =====================================================
 // FINANCEIRO — editar / excluir linhas (precisa de financeiro_editar.gs no Apps Script)
@@ -6844,7 +6866,7 @@ function _posicaoNoPagamento(conta, lancId){
   return {devido:c.devido, pago:parseFloat(acum.toFixed(2)), restante:parseFloat((c.devido-acum).toFixed(2))};
 }
 function _desenharReciboPagamento(conta, l, pos){
-  var W=640,H=420, c=document.createElement('canvas'); c.width=W; c.height=H; var x=c.getContext('2d');
+  var W=640,H=420, c=document.createElement('canvas'); c.width=W*2; c.height=H*2; var x=c.getContext('2d'); x.scale(2,2);   // desenha em 640×420 e grava em 2× (texto nítido, mesmo ao ampliar)
   x.fillStyle='#f8fafc'; x.fillRect(0,0,W,H);
   x.fillStyle='#1e40af'; x.fillRect(0,0,W,48);
   x.fillStyle='#fff'; x.font='bold 16px sans-serif'; x.fillText(localStorage.getItem('luxus_titulo')||'LUXUS',16,30);
@@ -6942,6 +6964,35 @@ function compartilharReciboPagWhatsApp(){
 function baixarReciboPag(){
   if(!_reciboPag) return;
   var a=document.createElement('a'); a.download=_reciboPag.nome+'.png'; a.href=_reciboPag.png; a.click();
+}
+
+// Resumo da conta (dívidas, pagamentos e restante) por WhatsApp, direto da lista do Financeiro
+function _montarMsgResumoFin(conta){
+  var c=_contaDe(conta), rest=c.restante, hoje=new Date().toLocaleDateString('pt-BR');
+  var dt=function(d){ return d?new Date(d).toLocaleDateString('pt-BR'):'—'; };
+  var lim=function(arr,n){ return arr.length>n ? arr.slice(arr.length-n) : arr; };
+  var msg='*Resumo financeiro — '+(localStorage.getItem('luxus_titulo')||'LUXUS')+'*\n\n'
+    +(conta._cliente?'Cliente: ':'Revendedor: ')+conta.Nome+'\n'
+    +'Posição em '+hoje+'\n';
+  if(c.dividas.length){
+    msg+='\n*Dívidas*\n';
+    if(c.dividas.length>12) msg+='… ('+(c.dividas.length-12)+' anteriores)\n';
+    lim(c.dividas,12).forEach(function(d){ msg+='• '+dt(d.data)+' — '+(d.descricao||'')+': '+_fmtBR(d.valor)+'\n'; });
+  }
+  if(c.pagtos.length){
+    msg+='\n*Pagamentos recebidos*\n';
+    if(c.pagtos.length>12) msg+='… ('+(c.pagtos.length-12)+' anteriores)\n';
+    lim(c.pagtos,12).forEach(function(p){ msg+='• '+dt(p.data)+' — '+_fmtBR(p.valor)+'\n'; });
+  }
+  msg+='\nTotal devido: '+_fmtBR(c.devido)+'\nTotal pago: '+_fmtBR(c.pago)+'\n';
+  msg+= rest>0.005 ? '*Restante: '+_fmtBR(rest)+'*' : (rest<-0.005 ? '*Crédito: '+_fmtBR(-rest)+'*' : '*Situação: quitado ✓*');
+  return msg;
+}
+function resumoFinWhatsApp(rid){
+  var conta=_acharConta(rid); if(!conta) return;
+  var numero=_waNumero(conta);
+  if(!numero) showToast((conta._cliente?'Cliente':'Revendedora')+' sem WhatsApp cadastrado — escolha o contato no WhatsApp.','info');
+  window.open('https://wa.me/'+numero+'?text='+encodeURIComponent(_montarMsgResumoFin(conta)),'_blank');
 }
 
 function _montarMsgFechamento(reg, url, assinado){
