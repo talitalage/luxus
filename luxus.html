@@ -1521,10 +1521,17 @@ function loadData() {
   var indicator=document.getElementById('sync-status');
   if(indicator){indicator.innerHTML='<i class="fas fa-sync-alt animate-spin"></i> atualizando';indicator.style.color='rgba(255,255,255,.5)';}
 
-  fetch(scriptUrl+'?action=getTudo',{method:'GET',cache:'no-cache'})
+  // se há alterações guardadas no tablet, envia primeiro; nunca troca os dados do tablet por uma planilha que ainda não recebeu tudo
+  Promise.resolve(_filaPendentes()?_filaEnviar():true)
+  .then(function(){ return fetch(scriptUrl+'?action=getTudo',{method:'GET',cache:'no-cache'}); })
   .then(function(r){return r.text();})
   .then(function(t){
     var d=JSON.parse(t);
+    if(_filaPendentes()){
+      _filaAtualizarAviso();
+      showToast('Ainda há '+_filaPendentes()+' alteração(ões) para enviar — mantive os dados do tablet até enviar.','warning');
+      return;
+    }
     if(Array.isArray(d.inventory))    inventory=normalizarInventario(d.inventory);
     if(Array.isArray(d.revendedores)) revendedores=normalizarRevendedores(d.revendedores);
     if(d.categorias&&!Array.isArray(d.categorias)) categorias=d.categorias;
@@ -1561,6 +1568,7 @@ function loadData() {
     renderCategorias();
     aplicarVisibilidadeCards();
     sincronizarMaletasPendentes();
+    if(_maletasPend()) _agendarSalvarMaletas(1500);
     showSyncStatus(true);
     showToast('✅ '+inventory.length+' produto(s) carregado(s)','success');
   })
@@ -1585,7 +1593,7 @@ function showSyncStatus(ok){
     el.style.color='rgba(252,165,165,1)';
   }
   clearTimeout(el._t);
-  el._t=setTimeout(function(){el.style.color='rgba(255,255,255,0)';},4000);
+  el._t=setTimeout(function(){ if(typeof _filaTotalAviso==='function' && _filaTotalAviso()>0){ _filaAtualizarAviso(); } else el.style.color='rgba(255,255,255,0)'; },4000);
 }
 
 // ---- Itens cadastrados na hora (pendência 45) ----
@@ -1595,8 +1603,9 @@ function showSyncStatus(ok){
 var _rowIdMap = {};        // rowId local -> rowId real da planilha
 var _novosPendentes = {};  // rowId local -> item cadastrado agora e ainda não conferido com a planilha
 var _reconciliando = null;
+var _reconLeu = false;
 function _normCodigoItem(x){ return String(x==null?'':x).trim().replace(/\.0$/,'').replace(/^0+/,''); }
-function _marcarItemNovo(item){ if(item && item.rowId!==undefined) _novosPendentes[String(item.rowId)] = item; }
+function _marcarItemNovo(item){ if(item && item.rowId!==undefined){ _novosPendentes[String(item.rowId)] = item; try{ _novosSalvar(); }catch(e){} } }
 function _mapearRowId(id){ var k=String(id); return Object.prototype.hasOwnProperty.call(_rowIdMap,k) ? _rowIdMap[k] : id; }
 function _aplicarMapaRowId(p){
   if(!p || typeof p!=='object') return p;
@@ -1624,27 +1633,30 @@ function _casarRowIds(remoto){
   var ids = Object.keys(_novosPendentes).sort(function(a,b){ return Number(a)-Number(b); });
   ids.forEach(function(id){
     var it=_novosPendentes[id];
-    if(!inventory.some(function(i){ return String(i.rowId)===id; })){ delete _novosPendentes[id]; return; } // inventário foi recarregado
+    var presente=inventory.some(function(i){ return String(i.rowId)===id; });
+    if(!presente && !_filaReferencia(id)){ delete _novosPendentes[id]; return; } // inventário foi recarregado e nada na fila depende dele
     var tl=new Date(it.Data||0).getTime()||Number(id);
+    var ref=_novosEntregue[id]||0;
     var melhor=null, dist=1e15;
     rem.forEach(function(x){
       var rid=String(x.r.rowId);
       if(usados[rid]) return;
       if(rid===id){ melhor=x; dist=-1; return; }
-      if(locais[rid]) return;
+      if(presente && locais[rid]) return;
       if(_normCodigoItem(x.r.Codigo)!==_normCodigoItem(it.Codigo)) return;
       if(String(x.r.Descricao||'').trim().toUpperCase()!==String(it.Descricao||'').trim().toUpperCase()) return;
       if(Math.abs((parseFloat(x.r.Custo)||0)-(parseFloat(it.Custo)||0))>0.001) return;
       if(Math.abs((parseFloat(x.r.Venda)||0)-(parseFloat(it.Venda)||0))>0.001) return;
-      var d=Math.abs(x.t-tl); if(d>300000) return;
+      var d=Math.abs(x.t-tl); if(ref) d=Math.min(d,Math.abs(x.t-ref)); if(d>300000) return;
       if(d<dist){ dist=d; melhor=x; }
     });
     if(melhor){
       var novo=melhor.r.rowId; usados[String(novo)]=true;
       if(String(novo)!==id){ _rowIdMap[id]=novo; _trocarRowIdLocal(it.rowId, novo); }
-      delete _novosPendentes[id];
+      delete _novosPendentes[id]; delete _novosEntregue[id];
     }
   });
+  try{ _novosSalvar(); }catch(e){}
 }
 function _reconciliarRowIdsNovos(){
   if(_reconciliando) return _reconciliando;
@@ -1660,6 +1672,7 @@ function _reconciliarRowIdsNovos(){
       .then(function(d){
         clearTimeout(to);
         if(!d || !Array.isArray(d.inventory)) throw new Error('sem inventario');
+        _reconLeu=true;
         _casarRowIds(d.inventory);
         if(Object.keys(_novosPendentes).length && tent<5) setTimeout(tentar,1500); else resolve();
       }).catch(function(){ clearTimeout(to); if(tent<3) setTimeout(tentar,2000); else resolve(); });
@@ -1668,30 +1681,190 @@ function _reconciliarRowIdsNovos(){
   }).then(function(){ _reconciliando=null; });
   return _reconciliando;
 }
+// =====================================================
+// FILA DE ENVIO — nada se perde sem internet
+// Toda alteração entra primeiro numa fila guardada no tablet (localStorage) e só sai dela quando a planilha recebe.
+// Sem internet / falha: fica guardada, aparece o aviso "N alterações aguardando envio" e o app reenvia sozinho
+// (quando a internet volta, ao reabrir o app, ou a cada poucos segundos). Envio em ordem, um de cada vez.
+// =====================================================
+var _FILA_KEY='luxus_fila_envio', _NOVOS_KEY='luxus_novos_pend', _MALETAS_PEND_KEY='luxus_maletas_pend';
+var _fila=[], _filaRodando=null, _filaTimer=null, _filaFalhas=0;
+var _novosEntregue={};   // rowId local -> hora em que a planilha confirmou o cadastro (ajuda a achar o rowId real)
+function _filaCarregar(){
+  try{ var r=JSON.parse(localStorage.getItem(_FILA_KEY)||'[]'); _fila=Array.isArray(r)?r:[]; }catch(e){ _fila=[]; }
+  _fila.forEach(function(e){ if(e.enviando){ e.ambiguo=true; delete e.enviando; } }); // app fechou no meio de um envio: confere antes de reenviar
+  try{
+    var n=JSON.parse(localStorage.getItem(_NOVOS_KEY)||'null');
+    if(n && typeof n==='object'){
+      var lim=Date.now()-3*86400000;
+      Object.keys(n.novos||{}).forEach(function(k){ var it=n.novos[k]; if(it && (new Date(it.Data||0).getTime()||Number(k))>lim) _novosPendentes[k]=it; });
+      Object.keys(n.map||{}).forEach(function(k){ _rowIdMap[k]=n.map[k]; });
+      Object.keys(n.entregue||{}).forEach(function(k){ _novosEntregue[k]=n.entregue[k]; });
+    }
+  }catch(e){}
+}
+function _novosSalvar(){
+  try{
+    var mk=Object.keys(_rowIdMap); var map={}; mk.slice(-500).forEach(function(k){ map[k]=_rowIdMap[k]; });
+    localStorage.setItem(_NOVOS_KEY,JSON.stringify({novos:_novosPendentes,map:map,entregue:_novosEntregue}));
+  }catch(e){}
+}
+function _filaSalvar(){
+  try{ localStorage.setItem(_FILA_KEY,JSON.stringify(_fila)); }
+  catch(e){ try{ showToast('Sem espaço no tablet para guardar as alterações pendentes — conecte à internet para enviar.','warning'); }catch(x){} }
+  _novosSalvar();
+}
+function _filaPendentes(){ return _fila.length; }
+function _maletasPendTs(){ try{ return Number(localStorage.getItem(_MALETAS_PEND_KEY))||0; }catch(e){ return 0; } }
+function _maletasPend(){ return _maletasPendTs()>0; }
+function _maletasPendSet(v){
+  try{ if(v){ if(!_maletasPend()) localStorage.setItem(_MALETAS_PEND_KEY,String(Date.now())); } else localStorage.removeItem(_MALETAS_PEND_KEY); }catch(e){}
+  try{ _filaAtualizarAviso(); }catch(e){}
+  if(v) setTimeout(function(){ try{ _filaAtualizarAviso(); }catch(e){} },8500);
+}
+// maletas só entram no aviso se ficarem pendentes por mais de 8 s (evita piscar a cada salvamento normal)
+function _filaTotalAviso(){ return _fila.length + ((_maletasPend() && Date.now()-_maletasPendTs()>8000)?1:0); }
+function _filaReferencia(id){
+  id=String(id);
+  return _fila.some(function(e){ var p=e.payload||{}; if(p.rowId!==undefined && String(p.rowId)===id) return true;
+    return Array.isArray(p.items) && p.items.some(function(it){ return it && it.rowId!==undefined && String(it.rowId)===id; }); });
+}
+function _filaAtualizarAviso(){
+  var n=_filaTotalAviso();
+  var el=document.getElementById('fila-aviso');
+  if(!el){
+    if(!n || !document.body) return;
+    el=document.createElement('div'); el.id='fila-aviso';
+    el.style.cssText='position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99999;display:none;align-items:center;gap:8px;background:#92400e;color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer;max-width:92vw;';
+    el.title='Toque para tentar enviar agora';
+    el.onclick=function(){ _filaEnviar(); };
+    document.body.appendChild(el);
+  }
+  if(!n){ el.style.display='none'; return; }
+  var off=(typeof navigator!=='undefined' && navigator.onLine===false);
+  var txt=n+(n===1?' alteração aguardando envio':' alterações aguardando envio');
+  if(_filaRodando) el.innerHTML='<i class="fas fa-sync-alt animate-spin"></i> Enviando… '+txt;
+  else if(off) el.innerHTML='<i class="fas fa-exclamation-triangle"></i> Sem internet — '+txt;
+  else el.innerHTML='<i class="fas fa-clock"></i> '+txt+' (toque para enviar)';
+  el.style.display='flex';
+  var h=document.getElementById('sync-status');
+  if(h){ h.innerHTML='<i class="fas fa-clock"></i> '+n+' aguardando envio'; h.style.color='rgba(253,224,71,1)'; }
+}
 function syncDrive(payload){
   if(!scriptUrl)return;
-  if(_payloadTemNovo(payload)){
-    _reconciliarRowIdsNovos().then(function(){ _syncDriveEnviar(_aplicarMapaRowId(payload)); });
-    return;
-  }
-  _syncDriveEnviar(_aplicarMapaRowId(payload));
+  var copia; try{ copia=JSON.parse(JSON.stringify(payload)); }catch(e){ copia=payload; }
+  _fila.push({id:Date.now()+'-'+Math.random().toString(36).slice(2,7), ts:Date.now(), payload:copia, tent:0});
+  _filaSalvar();
+  _filaAtualizarAviso();
+  clearTimeout(_cacheTimer); _cacheTimer=setTimeout(function(){ try{ atualizarCache(); }catch(e){} },300); // guarda no tablet também o estado da tela
+  _filaEnviar();
 }
-function _syncDriveEnviar(payload){
-  if(!scriptUrl)return;
-  var el=document.getElementById('sync-status');
-  if(el){el.innerHTML='<i class="fas fa-sync-alt animate-spin"></i> sincronizando';el.style.color='rgba(255,255,255,.5)';}
-  fetch(scriptUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify(payload)})
-  .then(function(){
-    // no-cors sempre resolve — resposta opaca é comportamento normal
-    showSyncStatus(true);
-    try{localStorage.setItem('luxus_cache',JSON.stringify({inventory:inventory,revendedores:revendedores,categorias:categorias,fechamentos:historicFechamentos,entregas:historicEntregas,maletas:maletas}));}catch(e){}
-  })
-  .catch(function(e){
-    // Só chega aqui se houver erro de rede real (offline, DNS, etc)
-    console.warn('syncDrive erro de rede:', e);
-    showSyncStatus(false);
+var _cacheTimer=null;
+function _filaAgendar(){
+  clearTimeout(_filaTimer);
+  if(!_fila.length) return;
+  var ms=Math.min(10000*Math.pow(2,Math.max(0,_filaFalhas-1)),60000);
+  _filaTimer=setTimeout(function(){ _filaEnviar(); },ms);
+}
+// Envia a fila em ordem. Devolve promessa (true = fila vazia; false = sobrou algo).
+function _filaEnviar(){
+  if(!scriptUrl) return Promise.resolve(false);
+  if(_filaRodando) return _filaRodando;
+  if(!_fila.length) return Promise.resolve(true);
+  clearTimeout(_filaTimer);
+  _filaRodando=new Promise(function(resolve){
+    function proximo(){
+      if(!_fila.length){ resolve(true); return; }
+      var e=_fila[0];
+      _filaEntregar(e).then(function(ok){
+        if(ok){ _fila.shift(); _filaFalhas=0; _filaSalvar(); _filaAtualizarAviso(); setTimeout(proximo,150); }
+        else resolve(false);
+      });
+    }
+    _filaAtualizarAviso();
+    proximo();
+  }).then(function(ok){
+    _filaRodando=null;
+    if(ok){
+      _filaTimer=null;
+      try{ atualizarCache(); }catch(e){}
+      if(_filaTotalAviso()) _filaAtualizarAviso(); else { _filaAtualizarAviso(); showSyncStatus(true); }
+    } else { _filaFalhas++; _filaSalvar(); _filaAtualizarAviso(); _filaAgendar(); }
+    if(ok && _fila.length) return _filaEnviar();   // algo entrou na fila enquanto fechava
+    return ok;
+  });
+  return _filaRodando;
+}
+function _filaEntregar(e){
+  var p=e.payload||{};
+  var etapa=Promise.resolve();
+  _reconLeu=false;
+  if(_payloadTemNovo(p)) etapa=_reconciliarRowIdsNovos();
+  return etapa.then(function(){
+    if(_payloadTemNovo(p)){
+      // só conta tentativa quando conseguiu ler a planilha (sem internet, espera sem limite)
+      if(_reconLeu) e.tentMapa=(e.tentMapa||0)+1;
+      if((e.tentMapa||0)<8) return 'espera'; // cadastro ainda não apareceu na planilha: espera
+    }
+    if(e.ambiguo && p.action==='addInventario') return _filaJaChegou(e);
+    return 'enviar';
+  }).then(function(acao){
+    if(acao==='espera' || acao==='erro') return false;
+    if(acao==='ja') return true;
+    return _filaPost(e);
   });
 }
+// Cadastro que pode ter chegado (envio interrompido): confere na planilha para não duplicar
+function _filaJaChegou(e){
+  var p=e.payload||{};
+  var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+  var to=setTimeout(function(){ if(ctl) ctl.abort(); },15000);
+  return fetch(scriptUrl+'?action=getTudo',{method:'GET',cache:'no-cache',signal:ctl?ctl.signal:undefined})
+  .then(function(r){ return r.json(); })
+  .then(function(d){
+    clearTimeout(to);
+    if(!d || !Array.isArray(d.inventory)) return 'erro';
+    var desde=(e.tentTs||e.ts)-120000;
+    var achou=d.inventory.some(function(r){
+      return _normCodigoItem(r.Codigo)===_normCodigoItem(p.codigo)
+        && String(r.Descricao||'').trim().toUpperCase()===String(p.descricao||'').trim().toUpperCase()
+        && Math.abs((parseFloat(r.Custo)||0)-(parseFloat(p.custo)||0))<0.001
+        && Math.abs((parseFloat(r.Venda)||0)-(parseFloat(p.venda)||0))<0.001
+        && (new Date(r.Data||0).getTime()||0)>=desde;
+    });
+    if(achou){ if(p.localRowId!==undefined) _novosEntregue[String(p.localRowId)]=Date.now(); return 'ja'; }
+    return 'enviar';
+  }).catch(function(){ clearTimeout(to); return 'erro'; });
+}
+function _filaPost(e){
+  return new Promise(function(resolve){
+    var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+    var estourou=false;
+    var to=setTimeout(function(){ estourou=true; e.ambiguo=true; if(ctl) ctl.abort(); },60000);
+    var corpo=_aplicarMapaRowId(e.payload);
+    if(corpo && corpo.localRowId!==undefined){ var c2={}; for(var k in corpo) if(k!=='localRowId') c2[k]=corpo[k]; corpo=c2; }
+    e.tentTs=Date.now(); e.enviando=true; _filaSalvar();
+    fetch(scriptUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify(corpo),signal:ctl?ctl.signal:undefined})
+    .then(function(){
+      // no-cors: resposta opaca; só falha se a rede falhar. Se chegou aqui, a planilha recebeu.
+      clearTimeout(to);
+      if(e.payload && e.payload.action==='addInventario' && e.payload.localRowId!==undefined) _novosEntregue[String(e.payload.localRowId)]=Date.now();
+      delete e.enviando; resolve(true);
+    })
+    .catch(function(err){
+      clearTimeout(to);
+      console.warn('fila de envio: falhou, fica guardado', err);
+      e.tent=(e.tent||0)+1; delete e.enviando; if(estourou) e.ambiguo=true;
+      _filaSalvar(); resolve(false);
+    });
+  });
+}
+// reenvio automático
+window.addEventListener('online',function(){ _filaFalhas=0; _filaAtualizarAviso(); _filaEnviar(); if(_maletasPend()) _agendarSalvarMaletas(1200); });
+window.addEventListener('offline',function(){ _filaAtualizarAviso(); });
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible' && (_fila.length||_maletasPend())){ _filaFalhas=0; _filaEnviar(); if(_maletasPend()) _agendarSalvarMaletas(1200); } });
+_filaCarregar();
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ _filaAtualizarAviso(); }); else _filaAtualizarAviso();
 
 function syncDriveComCallback(payload, callback){
   if(!scriptUrl)return;
@@ -1872,7 +2045,7 @@ function _postMaletas(){
     method:'POST', mode:'no-cors',
     headers:{'Content-Type':'text/plain'},
     body:JSON.stringify({action:'salvarMaletas', maletas:maletasMeta})
-  }).catch(function(){});
+  }).then(function(){ _maletasPendSet(false); }).catch(function(){ _maletasPendSet(true); });
 }
 
 // Aplica a lista de maletas vinda da planilha SEM perder o que o usuário fez enquanto a leitura demorava
@@ -1943,7 +2116,8 @@ function _enviarMaletasSeguro(){
       _agendarSalvarMaletas(20000*_salvarMaletasTentativas);
     } else {
       _salvarMaletasTentativas = 0;
-      try{ showToast('Não consegui conferir a planilha antes de salvar as maletas — nada foi gravado lá. Salve novamente quando a conexão voltar.','warning'); }catch(e){}
+      _maletasPendSet(true);
+      try{ showToast('Não consegui conferir a planilha antes de salvar as maletas — nada foi gravado lá ainda. O app tenta de novo sozinho quando a conexão voltar.','warning'); }catch(e){}
     }
   });
 }
@@ -1955,6 +2129,7 @@ function _agendarSalvarMaletas(ms){
 function salvarMaletas(){
   localStorage.setItem('luxus_maletas', JSON.stringify(maletas));
   if(!scriptUrl) return;
+  _maletasPendSet(true);
   _agendarSalvarMaletas(400);
 }
 
@@ -2210,7 +2385,7 @@ function confirmarCadastroRapido(){
   };
   inventory.push(item);
   _marcarItemNovo(item);
-  syncDrive({action:'addInventario', codigo:item.Codigo, descricao:item.Descricao, tipo:item.Tipo,
+  syncDrive({action:'addInventario', localRowId:item.rowId, codigo:item.Codigo, descricao:item.Descricao, tipo:item.Tipo,
     categoria:item.Categoria, custo:item.Custo, venda:item.Venda, status:item.Status,
     revendedor:item.Revendedor, foto:''});
   atualizarCache();
@@ -5539,7 +5714,7 @@ function renderDashTable(){
 // ENTRADA
 // =====================================================
 function onChangeTipoEntrada(){var tipo=document.getElementById('entrada-tipo').value;var container=document.getElementById('entrada-categoria-container');var select=document.getElementById('entrada-categoria');if(tipo&&categorias[tipo]){container.style.display='block';var opts='<option value="">Selecione...</option>';categorias[tipo].forEach(function(c){opts+='<option value="'+c+'">'+c+'</option>';});select.innerHTML=opts;}else{container.style.display='none';}}
-function registrarEntrada(){var codigo=document.getElementById('entrada-codigo').value.trim();var descricao=(document.getElementById('entrada-descricao').value.trim()).toUpperCase();var tipo=document.getElementById('entrada-tipo').value;var categoria=document.getElementById('entrada-categoria').value;var custo=pN(document.getElementById('entrada-custo').value);var venda=pN(document.getElementById('entrada-venda').value);var revendedor=document.getElementById('entrada-revendedor').value;if(!codigo){showToast('Informe o código do produto','warning');document.getElementById('entrada-codigo').focus();return;}var status=revendedor?'Consignado':'Em Estoque';var novoItem={rowId:Date.now(),Codigo:codigo,Descricao:descricao,Tipo:tipo,Categoria:categoria,Custo:custo,Venda:venda,Status:status,Revendedor:revendedor,Foto:'',Data:new Date().toISOString()};inventory.push(novoItem);_marcarItemNovo(novoItem);limparFormEntrada();renderUltimasEntradas();renderDashboard();showToast('Produto registrado!','success');syncDrive({action:'addInventario',codigo:codigo,descricao:descricao,tipo:tipo,categoria:categoria,custo:custo,venda:venda,status:status,revendedor:revendedor||'',foto:''});}
+function registrarEntrada(){var codigo=document.getElementById('entrada-codigo').value.trim();var descricao=(document.getElementById('entrada-descricao').value.trim()).toUpperCase();var tipo=document.getElementById('entrada-tipo').value;var categoria=document.getElementById('entrada-categoria').value;var custo=pN(document.getElementById('entrada-custo').value);var venda=pN(document.getElementById('entrada-venda').value);var revendedor=document.getElementById('entrada-revendedor').value;if(!codigo){showToast('Informe o código do produto','warning');document.getElementById('entrada-codigo').focus();return;}var status=revendedor?'Consignado':'Em Estoque';var novoItem={rowId:Date.now(),Codigo:codigo,Descricao:descricao,Tipo:tipo,Categoria:categoria,Custo:custo,Venda:venda,Status:status,Revendedor:revendedor,Foto:'',Data:new Date().toISOString()};inventory.push(novoItem);_marcarItemNovo(novoItem);limparFormEntrada();renderUltimasEntradas();renderDashboard();showToast('Produto registrado!','success');syncDrive({action:'addInventario',localRowId:novoItem.rowId,codigo:codigo,descricao:descricao,tipo:tipo,categoria:categoria,custo:custo,venda:venda,status:status,revendedor:revendedor||'',foto:''});}
 function limparFormEntrada(){['entrada-codigo','entrada-tipo','entrada-categoria','entrada-descricao','entrada-custo','entrada-venda','entrada-revendedor'].forEach(function(id){var e=document.getElementById(id);if(e)e.value='';});var cc=document.getElementById('entrada-categoria-container');if(cc)cc.style.display='none';var ce=document.getElementById('entrada-codigo');if(ce)ce.focus();}
 function renderUltimasEntradas(){var ultimas=inventory.slice().sort(function(a,b){var da=b.Data?new Date(b.Data):0;var db=a.Data?new Date(a.Data):0;return (da||b.rowId||0)-(db||a.rowId||0);}).slice(0,10);var html='';ultimas.forEach(function(item){html+='<div style="background:var(--gray-50);padding:.75rem;border-radius:8px;border:1px solid var(--gray-200);"><div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span style="font-family:monospace;color:#92400e;font-weight:700;">'+item.Codigo+'</span><span class="category-badge">'+(item.Categoria||item.Tipo||'—')+'</span></div><div style="font-size:13px;color:var(--gray-700);">'+(item.Descricao||'—')+'</div><div style="display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:var(--gray-600);"><span>'+fmt(item.Venda)+'</span><span>'+(item.Revendedor||'Estoque')+'</span></div></div>';});var el=document.getElementById('ultimas-entradas');if(el)el.innerHTML=html||'<p style="font-size:13px;color:var(--gray-400);text-align:center;padding:1rem;">Nenhuma entrada registrada</p>';}
 
