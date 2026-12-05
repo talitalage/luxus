@@ -2660,6 +2660,7 @@ function renderMaletasAtivas(){
 
   // Complementos pendentes no topo
   var complementosPendentes = maletas.filter(function(m){ return m.complemento && !m.entregue && !m.fechada; });
+  complementosPendentes.forEach(function(m){ if(!m.itens) m.itens=[]; _garantirItensMaleta(m); });
   var htmlComplementos = complementosPendentes.map(function(m){
     return '<div class="card-light" style="padding:1rem;border-left:3px solid #f59e0b;margin-bottom:.75rem;">'
       +'<div style="display:flex;align-items:center;gap:10px;margin-bottom:.75rem;">'
@@ -2875,9 +2876,25 @@ function entregarMaletaReservada(id){
   _entregaDoc = doc;
   abrirModalEntrega(doc);
 }
+// A planilha guarda só a CONTAGEM de itens da maleta (_qtdItens), não quais são. Depois de recarregar (ou em outro aparelho)
+// a maleta volta sem itens. Para maleta/complemento já atrelado a uma revendedora e ainda não entregue, os itens são os
+// que estão "Em Maleta" no nome dela (é assim que o app os grava ao preparar/atrelar) — reconstrói a lista a partir disso.
+function _garantirItensMaleta(m){
+  if(!m || (m.itens && m.itens.length) || m.entregue || m.fechada || !m.revendedor) return;
+  if(!inventory || !inventory.length) return;
+  var usados={};
+  maletas.forEach(function(o){ if(o!==m) (o.itens||[]).forEach(function(i){ usados[String(i.rowId)]=true; }); });
+  var outrasSemItens = maletas.filter(function(o){ return o!==m && o.revendedor===m.revendedor && !o.entregue && !o.fechada && !(o.itens&&o.itens.length); }).length;
+  if(outrasSemItens) return; // mais de uma maleta pendente da mesma revendedora sem lista: não dá para saber qual é qual
+  var achados=inventory.filter(function(i){ return i.Status==='Em Maleta' && i.Revendedor===m.revendedor && !usados[String(i.rowId)]; });
+  if(achados.length) m.itens = JSON.parse(JSON.stringify(achados));
+}
+
 function assinarComplemento(id){
   var m = maletas.find(function(m){ return m.id===id; });
   if(!m) return;
+  _garantirItensMaleta(m);
+  if(!m.itens || !m.itens.length){ showToast('Não encontrei os itens deste complemento (nenhum item "Em Maleta" no nome da revendedora).','warning'); return; }
   var rev = revendedores.find(function(r){ return r.Nome===m.revendedor; });
   var pct = rev ? (parseFloat(rev.Percentual)||50) : 50;
   var totalCusto = m.itens.reduce(function(s,i){ return s+(parseFloat(i.Custo)||0); },0);
@@ -2900,6 +2917,7 @@ function assinarMaletaExistente(id){
   if(!m){ showToast('Maleta não encontrada','warning'); return; }
   // m.itens só existe enquanto a maleta está na sessão atual (o Sheets guarda só a contagem em _qtdItens).
   // Se não tiver os itens em memória, usa como base os itens consignados dessa revendedora no inventário.
+  _garantirItensMaleta(m);
   var itensDoc = (m.itens && m.itens.length) ? m.itens
     : inventory.filter(function(i){ return i.Revendedor===m.revendedor && i.Status==='Consignado'; });
   if(!itensDoc.length){ showToast('Não encontrei os itens dessa maleta para gerar o documento.','warning'); return; }
@@ -3606,6 +3624,7 @@ function confirmarEntregaMaleta(){
     if(mal){
       mal.entregue = true;
       if(!mal.revendedor && doc.revendedor) mal.revendedor = doc.revendedor;
+      if(!(mal.itens&&mal.itens.length) && doc.itens && doc.itens.length) mal.itens = JSON.parse(JSON.stringify(doc.itens));
       if(!mal.revendedorId && doc.revendedorId) mal.revendedorId = doc.revendedorId;
       // Garante que todos os itens da maleta estão Consignado no inventário
       var nomeRev = mal.revendedor || doc.revendedor || '';
@@ -5131,8 +5150,14 @@ function salvarRevendedor(){
     var novoId = Date.now();
     var novo = {rowId: novoId, Nome: nome, Contato: contato, Percentual: percentual, CPF: cpf};
     revendedores.push(novo);
-    syncDriveComCallback({action:'addRevendedor', nome:nome, contato:contato, percentual:percentual, cpf:cpf}, function(res){
+    var _payRev = {action:'addRevendedor', nome:nome, contato:contato, percentual:percentual, cpf:cpf};
+    syncDriveComCallback(_payRev, function(res){
       if(res && res.rowId) novo.rowId = res.rowId;
+      else if(res === null){
+        // sem internet / falha de rede: guarda na fila de envio (reenvia sozinho quando a internet voltar)
+        syncDrive(_payRev);
+        showToast('Sem conexão — revendedor guardado no tablet e será enviado quando a internet voltar.','warning');
+      }
     });
   }
 
@@ -7249,6 +7274,10 @@ function confirmarComplemento(){
     var inv_item = inventory.find(function(i){ return i.rowId===item.rowId; });
     if(inv_item){ inv_item.Status='Consignado'; inv_item.Revendedor=_complementoRev; }
   });
+
+  // Grava na planilha que estes itens estão "Em Maleta" desta revendedora (é isso que permite reencontrar a lista do
+  // complemento depois de recarregar o app); viram Consignado quando a entrega for assinada/confirmada.
+  _syncInventarioEmLotes(_complementoItens.map(function(item){ return {rowId:item.rowId,status:'Em Maleta',revendedor:_complementoRev,dataVenda:''}; }),40,700);
 
   // Cria maleta de complemento
   var novaData = new Date().toISOString();
