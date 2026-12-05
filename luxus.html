@@ -1057,8 +1057,8 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
 </div>
 
 <!-- MODAL CADASTRO RÁPIDO (item bipado que ainda não existe no estoque) -->
-<div id="modal-cadastro-rapido" class="modal-overlay" style="z-index:1100;">
-  <div class="modal-content" style="max-width:420px;width:95%;">
+<div id="modal-cadastro-rapido" class="modal-overlay" style="z-index:1100;padding-top:6px;">
+  <div class="modal-content" style="max-width:420px;width:95%;padding:1rem 1.25rem;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.25rem;">
       <h3 style="font-size:1rem;font-weight:700;color:var(--gray-800);"><i class="fas fa-barcode" style="color:var(--primary);margin-right:8px;"></i>Item não cadastrado</h3>
       <button onclick="fecharModal('modal-cadastro-rapido')" style="background:none;border:none;cursor:pointer;color:var(--gray-400);font-size:1.25rem;"><i class="fas fa-times"></i></button>
@@ -1141,6 +1141,23 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
       <button id="lanc-edit-excluir" onclick="excluirLancEdit()" style="background:none;border:1px solid #fca5a5;color:#dc2626;border-radius:8px;padding:.5rem .9rem;cursor:pointer;font-size:13px;"><i class="fas fa-trash"></i></button>
       <button onclick="fecharModal('modal-lanc-edit')" class="btn-secondary" style="flex:1;">Cancelar</button>
       <button onclick="salvarLancEdit()" class="btn-primary" style="flex:1;"><i class="fas fa-check" style="margin-right:6px;"></i>Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL RECIBO DE PAGAMENTO (Financeiro) -->
+<div id="modal-recibo-pag" class="modal-overlay">
+  <div class="modal-content" style="max-width:480px;width:95%;padding:1rem 1.25rem;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem;">
+      <h3 style="font-size:1.05rem;font-weight:700;color:var(--gray-800);"><i class="fas fa-file-invoice-dollar" style="color:#10b981;margin-right:8px;"></i>Recibo de pagamento</h3>
+      <button onclick="fecharModal('modal-recibo-pag')" style="background:none;border:none;cursor:pointer;color:var(--gray-400);font-size:1.25rem;"><i class="fas fa-times"></i></button>
+    </div>
+    <img id="recibo-pag-img" alt="Recibo de pagamento" style="width:100%;border:1px solid var(--gray-200);border-radius:8px;display:block;">
+    <div id="recibo-pag-status" style="font-size:11px;color:var(--gray-500);margin:.5rem 0;min-height:14px;"></div>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+      <button id="btn-recibo-pag-drive" onclick="salvarReciboPagDrive()" class="btn-primary" style="flex:1;min-width:140px;"><i class="fas fa-cloud-upload-alt" style="margin-right:6px;"></i>Salvar no Drive</button>
+      <button onclick="compartilharReciboPagWhatsApp()" class="btn-secondary" style="flex:1;min-width:120px;color:#16a34a;border-color:#86efac;"><i class="fab fa-whatsapp" style="margin-right:6px;"></i>WhatsApp</button>
+      <button onclick="baixarReciboPag()" class="btn-secondary" style="padding:.5rem .75rem;" title="Baixar imagem"><i class="fas fa-download"></i></button>
     </div>
   </div>
 </div>
@@ -1471,6 +1488,7 @@ function abrirModal(id){
   el.classList.add('open');
   // Foca o primeiro campo editável para ativar o teclado no tablet
   setTimeout(function(){
+    if(id==='modal-cadastro-rapido' && _telaDeToque()) return;   // teclado só quando ela tocar no campo
     var first=el.querySelector('input:not([type=hidden]):not([readonly]),select,textarea');
     if(first){first.focus();}
   },150);
@@ -2395,7 +2413,10 @@ function _confirmarAcaoNao(){
 
 var _cadastroRapido = { codigo:'', status:'', revendedor:'', callback:null };
 
+// Tablet/celular: o teclado na tela não deve subir sozinho ao bipar (ele cobria o modal); abre só quando ela tocar num campo.
+function _telaDeToque(){ try{ return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); }catch(e){ return false; } }
 function abrirCadastroRapido(codigo, status, revendedor, callback){
+  if(_telaDeToque()){ try{ if(document.activeElement && document.activeElement.blur) document.activeElement.blur(); }catch(e){} }
   _cadastroRapido = { codigo:codigo, status:status, revendedor:revendedor, callback:callback };
   document.getElementById('cr-codigo-label').textContent = codigo;
   document.getElementById('cr-descricao').value = '';
@@ -2410,6 +2431,7 @@ function abrirCadastroRapido(codigo, status, revendedor, callback){
   var orig = document.getElementById('cr-origem'); if(orig){ orig.style.display='none'; orig.textContent=''; }
   var pre = _preencherCadastroRapido(codigo);
   abrirModal('modal-cadastro-rapido');
+  if(_telaDeToque()) return;
   // tudo preenchido: deixa só o botão para confirmar
   if(pre && pre.completo) setTimeout(function(){ var b=document.getElementById('cr-btn-confirmar'); if(b) b.focus(); }, 320);
 }
@@ -4509,7 +4531,7 @@ function renderFinanceiro() {
         + '<td style="padding:7px 10px;white-space:nowrap;color:var(--gray-600);">'+(p.data?new Date(p.data).toLocaleDateString('pt-BR'):'—')+'</td>'
         + '<td style="padding:7px 10px;color:var(--gray-700);">'+p.descricao+'</td>'
         + '<td style="padding:7px 10px;text-align:right;font-weight:600;color:'+(p.valor<0?'#ef4444':'#10b981')+';">'+fmt(p.valor)+'</td>'
-        + '<td style="padding:7px 10px;text-align:right;white-space:nowrap;"><button onclick="editarPagtoFin(\''+rid+'\','+pi+')" title="Editar" style="background:none;border:1px solid #93c5fd;color:#2563eb;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:12px;margin-right:4px;"><i class="fas fa-pen"></i></button>'+(p.legado?'':'<button onclick="excluirPagtoFin(\''+rid+'\','+pi+')" title="Excluir" style="background:none;border:1px solid #fca5a5;color:#dc2626;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:12px;"><i class="fas fa-trash"></i></button>')+'</td></tr>';
+        + '<td style="padding:7px 10px;text-align:right;white-space:nowrap;">'+(p.legado?'':'<button onclick="abrirReciboPagamento(\''+rid+'\',\''+p.lancId+'\')" title="Recibo de pagamento" style="background:none;border:1px solid #86efac;color:#16a34a;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:12px;margin-right:4px;"><i class="fas fa-file-invoice-dollar"></i></button>')+'<button onclick="editarPagtoFin(\''+rid+'\','+pi+')" title="Editar" style="background:none;border:1px solid #93c5fd;color:#2563eb;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:12px;margin-right:4px;"><i class="fas fa-pen"></i></button>'+(p.legado?'':'<button onclick="excluirPagtoFin(\''+rid+'\','+pi+')" title="Excluir" style="background:none;border:1px solid #fca5a5;color:#dc2626;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:12px;"><i class="fas fa-trash"></i></button>')+'</td></tr>';
     });
     if(!c.pagtos.length) html += '<tr><td colspan="4" style="padding:8px 10px;color:var(--gray-400);font-size:12px;">Nenhum pagamento ainda.</td></tr>';
     html += '</tbody></table></div>';
@@ -4561,8 +4583,10 @@ function editarPagtoFin(rid, pi){
     if(p.deSint){ showToast('Este valor veio do próprio fechamento (aba Fechamentos da planilha). Para mudar, edite lá ou lance um pagamento negativo.','warning'); return; }
     var dl=(window.historicFinanceiro||[]).find(function(x){return String(x.id)===String(p.deId);});
     if(!dl){ showToast('Não achei a linha da dívida deste valor.','warning'); return; }
-    _abrirLancEdit({kind:'legado',conta:conta,l:dl,titulo:'Editar "Recebido antes"',soValor:true,rotuloValor:'Valor já recebido nesta dívida (R$)',valor:pN(dl.valorPago).toFixed(2),
-      aviso:'Este valor está gravado na própria linha da dívida "'+(dl.descricao||'')+'".',podeExcluir:false});
+    // Valor antigo gravado dentro da própria dívida (sem data): ao salvar, vira um pagamento normal (com data e descrição editáveis)
+    var _dv=pN(dl.valorPago);
+    _abrirLancEdit({kind:'legado2',conta:conta,l:dl,titulo:'Editar "Recebido antes"',data:dl.data,descricao:'Pagamento — recebido antes ('+(dl.descricao||'')+')',valor:_dv.toFixed(2),
+      aviso:'Este valor estava gravado dentro da dívida "'+(dl.descricao||'')+'", sem data. Ao salvar, ele vira um pagamento normal, com a data e a descrição que você informar (o total pago não muda se o valor for o mesmo).',podeExcluir:false});
     return;
   }
   var l=(window.historicFinanceiro||[]).find(function(x){return String(x.id)===String(p.lancId);});
@@ -4594,6 +4618,16 @@ function salvarLancEdit(){
     l.data=dataIso; l.descricao=desc; l.valor=valor; l.valorPago=valor; l.saldo=0; l.pago=true;
     syncDrive({action:'editarLancamentoFinanceiro',id:l.id,data:l.data,descricao:desc,valor:valor});
     ver={valor:valor,descricao:desc};
+  } else if(cfg.kind==='legado2'){
+    var dl2=cfg.l, dv2=dl2;
+    var novo={id:Date.now(),data:dataIso,revendedor:dl2.revendedor,descricao:desc,valor:valor,valorPago:valor,saldo:0,pago:true,fechamentoId:'pagamento',historicoPagamentos:[]};
+    if(!window.historicFinanceiro) window.historicFinanceiro=[];
+    window.historicFinanceiro.unshift(novo);
+    syncDrive({action:'addLancamentoFinanceiro',id:novo.id,data:novo.data,revendedor:novo.revendedor,descricao:desc,valor:valor,valorPago:valor,saldo:0,pago:true,fechamentoId:'pagamento'});
+    // zera o "recebido" de dentro da dívida (agora ele é o pagamento acima)
+    dv2.valorPago=0; dv2.saldo=pN(dv2.valor); dv2.pago=dv2.saldo<=0.005;
+    syncDrive({action:'editarLancamentoFinanceiro',id:dv2.id,valor:pN(dv2.valor),valorPago:0});
+    l=novo; ver={valor:valor,descricao:desc};
   } else if(cfg.kind==='legado'){
     l.valorPago=valor; l.saldo=parseFloat((pN(l.valor)-valor).toFixed(2)); l.pago=l.saldo<=0.005;
     syncDrive({action:'editarLancamentoFinanceiro',id:l.id,valor:pN(l.valor),valorPago:valor});
@@ -4679,6 +4713,7 @@ function confirmarRecebimento(){
   var dv = (document.getElementById('pagamento-data').value||'').split('-'), agora = new Date();
   var quando = dv.length===3 ? new Date(Number(dv[0]),Number(dv[1])-1,Number(dv[2]),agora.getHours(),agora.getMinutes(),0).toISOString() : agora.toISOString();
   var antes = _contaDe(rev);
+  var _ridRecibo = _recebimentoRevId;
   var lanc = { id:Date.now(), data:quando, revendedor:rev.Nome, descricao:'Pagamento'+(obs?' — '+obs:''),
     valor:valor, valorPago:valor, saldo:0, pago:true, fechamentoId:'pagamento', historicoPagamentos:[] };
   if(!window.historicFinanceiro) window.historicFinanceiro=[];
@@ -4690,6 +4725,8 @@ function confirmarRecebimento(){
   var rest = parseFloat((antes.restante - valor).toFixed(2));
   showToast(rest>0.005 ? 'Pagamento de '+fmt(valor)+' registrado — restante: '+fmt(rest) : rest<-0.005 ? 'Pagamento registrado — ela fica com crédito de '+fmt(-rest) : 'Pagamento registrado — quitado!','success');
   _recebimentoRevId = null;
+  // gera o recibo desse pagamento (ela pode fechar, salvar no Drive ou mandar por WhatsApp)
+  setTimeout(function(){ try{ abrirReciboPagamento(_ridRecibo, lanc.id); }catch(e){} }, 250);
 }
 var _dividaManualRevId = null, _dividaManualCliente = false;
 function abrirDividaManual(revId){
@@ -5106,13 +5143,7 @@ function registrarConferencia() {
       // Extra — bipar mesmo assim
       var itemExtra = inventory.find(function(i){ return (i.Codigo||'').toUpperCase() === codigo; });
       if (itemExtra) { confBipados.push(itemExtra.rowId); showToast('Item extra: ' + codigo, 'warning'); }
-      else {
-        // Código que não existe no sistema: só avisa (na conferência ninguém cadastra; ela confere e decide depois)
-        showToast('Código não cadastrado no sistema: ' + codigo, 'warning');
-        if (confNaoCadastrados.indexOf(codigo) === -1) confNaoCadastrados.push(codigo);
-        renderConferencia();
-        return;
-      }
+      else { _conferenciaCadastrarNovo(codigo); return; }
     }
   } else if (candidatos.length === 1) {
     confBipados.push(candidatos[0].rowId);
@@ -6800,6 +6831,119 @@ function _waNumero(rev){
   return '55'+d;
 }
 function _fmtBR(v){ return 'R$ '+pN(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+// =====================================================
+// RECIBO DE PAGAMENTO (Financeiro): imagem → PDF no Drive (pasta de pagamentos) → link no WhatsApp
+// =====================================================
+var _reciboPag = null;
+// posição da conta logo depois deste pagamento (pago acumulado até ele, em ordem de data)
+function _posicaoNoPagamento(conta, lancId){
+  var c=_contaDe(conta), acum=0, achou=false;
+  c.pagtos.forEach(function(p){ if(achou) return; acum+=p.valor; if(!p.legado && String(p.lancId)===String(lancId)) achou=true; });
+  if(!achou) acum=c.pago;
+  return {devido:c.devido, pago:parseFloat(acum.toFixed(2)), restante:parseFloat((c.devido-acum).toFixed(2))};
+}
+function _desenharReciboPagamento(conta, l, pos){
+  var W=640,H=420, c=document.createElement('canvas'); c.width=W; c.height=H; var x=c.getContext('2d');
+  x.fillStyle='#f8fafc'; x.fillRect(0,0,W,H);
+  x.fillStyle='#1e40af'; x.fillRect(0,0,W,48);
+  x.fillStyle='#fff'; x.font='bold 16px sans-serif'; x.fillText(localStorage.getItem('luxus_titulo')||'LUXUS',16,30);
+  x.font='11px sans-serif'; x.fillStyle='rgba(255,255,255,.7)'; x.fillText(localStorage.getItem('luxus_subtitulo')||'JOIAS & PERFUMES',16,44);
+  x.textAlign='right'; x.fillStyle='rgba(255,255,255,.85)'; x.fillText(new Date(l.data).toLocaleDateString('pt-BR'),W-16,30); x.fillText('Recibo de Pagamento',W-16,44); x.textAlign='left';
+  x.fillStyle='#64748b'; x.font='11px sans-serif'; x.fillText(conta._cliente?'Recebido de (cliente)':'Recebido de (revendedor)',16,72);
+  x.fillStyle='#1f2937'; x.font='bold 17px sans-serif'; x.fillText(conta.Nome,16,94,W-32);
+  // valor recebido
+  x.fillStyle='#f0fdf4'; x.strokeStyle='#86efac'; x.lineWidth=1; roundRect(x,16,112,W-32,78,8); x.fill(); x.stroke();
+  x.fillStyle='#15803d'; x.font='12px sans-serif'; x.fillText('Valor recebido',32,136);
+  x.font='bold 30px sans-serif'; x.fillText(_fmtBR(l.valor),32,174);
+  x.textAlign='right'; x.fillStyle='#64748b'; x.font='11px sans-serif'; x.fillText('Data do pagamento',W-32,136); x.fillStyle='#1f2937'; x.font='bold 14px sans-serif'; x.fillText(new Date(l.data).toLocaleDateString('pt-BR'),W-32,160); x.textAlign='left';
+  // referente a
+  x.fillStyle='#64748b'; x.font='11px sans-serif'; x.fillText('Referente a',16,214);
+  x.fillStyle='#1f2937'; x.font='13px sans-serif'; x.fillText(String(l.descricao||'Pagamento'),16,232,W-32);
+  // posição
+  var vy=252; x.fillStyle='#fff'; x.strokeStyle='#e2e8f0'; roundRect(x,16,vy,W-32,120,8); x.fill(); x.stroke();
+  function linha(label,val,color,y,bold){ x.fillStyle='#64748b'; x.font='13px sans-serif'; x.fillText(label,28,y); x.fillStyle=color||'#1f2937'; x.font=(bold?'bold 15px':'bold 13px')+' sans-serif'; x.textAlign='right'; x.fillText(val,W-28,y); x.textAlign='left'; }
+  linha('Total devido',_fmtBR(pos.devido),'#1f2937',vy+28);
+  linha('Total pago (incluindo este pagamento)',_fmtBR(pos.pago),'#10b981',vy+54);
+  x.strokeStyle='#e2e8f0'; x.beginPath(); x.moveTo(28,vy+68); x.lineTo(W-28,vy+68); x.stroke();
+  var r=pos.restante;
+  if(r>0.005) linha('Restante a pagar',_fmtBR(r),'#dc2626',vy+96,true);
+  else if(r<-0.005) linha('Crédito',_fmtBR(-r),'#2563eb',vy+96,true);
+  else linha('Situação','✓ Quitado','#16a34a',vy+96,true);
+  x.fillStyle='#94a3b8'; x.font='10px sans-serif'; x.fillText('Documento gerado pelo sistema em '+new Date().toLocaleDateString('pt-BR')+' às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),16,H-16);
+  return c;
+}
+function abrirReciboPagamento(rid, lancId){
+  var conta=_acharConta(rid); if(!conta){ showToast('Não achei a conta deste pagamento.','warning'); return; }
+  var l=(window.historicFinanceiro||[]).find(function(x){return String(x.id)===String(lancId);});
+  if(!l){ showToast('Não achei este pagamento.','warning'); return; }
+  var pos=_posicaoNoPagamento(conta,l.id);
+  var cv=_desenharReciboPagamento(conta,l,pos);
+  _reciboPag={conta:conta,l:l,pos:pos,jpeg:cv.toDataURL('image/jpeg',0.9),png:cv.toDataURL('image/png'),nome:nomeArquivo('pagamento',l.data,conta.Nome),url:l.reciboUrl||null};
+  document.getElementById('recibo-pag-img').src=_reciboPag.png;
+  _atualizarBotaoReciboPag();
+  abrirModal('modal-recibo-pag');
+  // já foi salvo antes? (o arquivo tem nome fixo: procura no Drive para não gerar de novo)
+  if(!_reciboPag.url){
+    var ref=_reciboPag, q=encodeURIComponent(JSON.stringify({action:'buscarRecibo',nomeArquivo:ref.nome+'.pdf'}));
+    fetch(scriptUrl+'?payload='+q,{method:'GET',cache:'no-cache'}).then(function(r){return r.json();}).then(function(res){
+      if(res&&res.success&&res.url&&_reciboPag===ref){ ref.url=res.url; ref.l.reciboUrl=res.url; _atualizarBotaoReciboPag(); }
+    }).catch(function(){});
+  }
+}
+function _atualizarBotaoReciboPag(){
+  var b=document.getElementById('btn-recibo-pag-drive'), st=document.getElementById('recibo-pag-status'); if(!b||!_reciboPag) return;
+  if(_reciboPag.url){ b.disabled=false; b.innerHTML='<i class="fas fa-external-link-alt" style="margin-right:6px;"></i>Abrir PDF'; b.onclick=function(){ window.open(_reciboPag.url,'_blank'); }; if(st) st.textContent='Salvo no Drive.'; }
+  else { b.disabled=false; b.innerHTML='<i class="fas fa-cloud-upload-alt" style="margin-right:6px;"></i>Salvar no Drive'; b.onclick=function(){ salvarReciboPagDrive(); }; if(st) st.textContent=''; }
+}
+function salvarReciboPagDrive(depois){
+  var _dep=(typeof depois==='function')?depois:null, ref=_reciboPag;
+  if(!ref){ if(_dep) _dep(null); return; }
+  if(ref.url){ if(_dep) _dep(ref.url); return; }
+  var b=document.getElementById('btn-recibo-pag-drive'), st=document.getElementById('recibo-pag-status');
+  if(b){ b.disabled=true; b.innerHTML='<i class="fas fa-spinner fa-spin" style="margin-right:6px;"></i>Salvando...'; }
+  if(st) st.textContent='Gerando o PDF e enviando ao Drive…';
+  var feito=false;
+  var wd=setTimeout(function(){ if(feito) return; feito=true; if(_reciboPag===ref) _atualizarBotaoReciboPag(); showToast('O Drive demorou demais — tente de novo','warning'); if(_dep) _dep(null); },150000);
+  _salvarReciboPdfNoDrive(ref.jpeg, ref.nome, function(res){
+    if(feito) return; feito=true; clearTimeout(wd);
+    if(res&&res.success&&res.url){ ref.url=res.url; ref.l.reciboUrl=res.url; if(_reciboPag===ref) _atualizarBotaoReciboPag(); if(_dep) _dep(res.url); else showToast('Recibo salvo no Drive','success'); }
+    else { if(_reciboPag===ref) _atualizarBotaoReciboPag(); showToast('Não consegui salvar no Drive — tente de novo','warning'); if(_dep) _dep(null); }
+  });
+}
+function _montarMsgReciboPag(ref, url){
+  var pos=ref.pos, r=pos.restante;
+  var msg='*Recibo de Pagamento — '+(localStorage.getItem('luxus_titulo')||'LUXUS')+'*\n\n'
+    +(ref.conta._cliente?'Cliente: ':'Revendedor: ')+ref.conta.Nome+'\n'
+    +'Data: '+new Date(ref.l.data).toLocaleDateString('pt-BR')+'\n'
+    +'*Valor recebido: '+_fmtBR(ref.l.valor)+'*\n\n'
+    +'Total devido: '+_fmtBR(pos.devido)+'\n'
+    +'Total pago: '+_fmtBR(pos.pago)+'\n'
+    +(r>0.005?'*Restante: '+_fmtBR(r)+'*':(r<-0.005?'*Crédito: '+_fmtBR(-r)+'*':'*Situação: quitado ✓*'));
+  if(url) msg+='\n\n📄 *Recibo (PDF):*\n'+url;
+  return msg;
+}
+function compartilharReciboPagWhatsApp(){
+  var ref=_reciboPag; if(!ref) return;
+  var numero=_waNumero(ref.conta);
+  var abrir=function(url,janela){
+    var link='https://wa.me/'+numero+'?text='+encodeURIComponent(_montarMsgReciboPag(ref,url));
+    if(janela && !janela.closed){ janela.location.href=link; } else { window.open(link,'_blank'); }
+  };
+  if(ref.url){ abrir(ref.url,null); return; }
+  var janela=null;
+  try{ janela=window.open('about:blank','_blank'); if(janela) janela.document.write('<p style="font-family:sans-serif;padding:2rem;">Salvando o recibo no Drive…</p>'); }catch(e){ janela=null; }
+  salvarReciboPagDrive(function(url){
+    if(url){ abrir(url,janela); return; }
+    if(janela && !janela.closed) janela.close();
+    showToast('Não consegui salvar no Drive, então a mensagem não foi aberta. Tente de novo.','warning');
+  });
+}
+function baixarReciboPag(){
+  if(!_reciboPag) return;
+  var a=document.createElement('a'); a.download=_reciboPag.nome+'.png'; a.href=_reciboPag.png; a.click();
+}
+
 function _montarMsgFechamento(reg, url, assinado){
   var msg='*Recibo de Fechamento — '+(localStorage.getItem('luxus_titulo')||'LUXUS')+'*\n\n'
     +'Revendedor: '+reg.revendedor+'\n'
@@ -8223,7 +8367,7 @@ function _preencherCadastroRapido(codigo){
   var orig = document.getElementById('cr-origem');
   if(orig){ orig.textContent = d.texto + ' Confira e confirme.'; orig.style.display = 'block'; }
   d.completo = !!(d.desc && d.custo > 0 && d.venda > 0 && document.getElementById('cr-categoria').value);
-  if(d.cursor != null) setTimeout(function(){ var e=document.getElementById('cr-descricao'); if(e){ e.focus(); try{ e.setSelectionRange(d.cursor,d.cursor); }catch(x){} } }, 320);
+  if(d.cursor != null && !_telaDeToque()) setTimeout(function(){ var e=document.getElementById('cr-descricao'); if(e){ e.focus(); try{ e.setSelectionRange(d.cursor,d.cursor); }catch(x){} } }, 320);
   return d;
 }
 
