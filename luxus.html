@@ -2038,7 +2038,10 @@ function _postMaletas(){
       dataCriacao: m.dataCriacao, dataEntrega: m.dataEntrega, entregue: m.entregue,
       fechada: m.fechada, reciboUrl: m.reciboUrl, complemento: m.complemento,
       dataFechamento: m.dataFechamento, log: m.log,
-      _qtdItens: (m.itens||[]).length || Number(m._qtdItens) || 0  // só conta, não envia os itens
+      // só conta, não envia os itens. Maleta já entregue com lista PARCIAL em memória (menos itens que a contagem gravada)
+      // não pode rebaixar a contagem da planilha — foi assim que a maleta da Silvana foi de 188 para 74.
+      _qtdItens: (m.entregue && !m.fechada) ? Math.max((m.itens||[]).length, Number(m._qtdItens)||0)
+                                           : ((m.itens||[]).length || Number(m._qtdItens) || 0)
     };
   });
   fetch(scriptUrl, {
