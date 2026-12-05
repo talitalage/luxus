@@ -425,25 +425,8 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
       <button onclick="salvarRascunhoFechamento()" class="btn-secondary" style="width:100%;padding:.7rem;margin-bottom:.5rem;"><i class="fas fa-save" style="margin-right:6px;"></i>Salvar rascunho</button>
       <button onclick="finalizarFechamento()" class="btn-primary" style="width:100%;padding:.7rem;"><i class="fas fa-check-double" style="margin-right:6px;"></i>Finalizar Fechamento</button>
       <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--gray-200);">
-        <h4 style="font-size:12px;font-weight:600;color:var(--gray-700);margin-bottom:.75rem;"><i class="fas fa-money-bill-wave" style="color:#10b981;margin-right:6px;"></i>Condições de Pagamento</h4>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:.5rem;">
-          <div>
-            <label style="font-size:11px;color:var(--gray-500);display:block;margin-bottom:3px;">Parcelas</label>
-            <select id="fechamento-parcelas" onchange="calcularParcelas()" style="font-size:13px;">
-              <option value="1">À vista</option>
-              <option value="2">2x</option>
-              <option value="3">3x</option>
-              <option value="4">4x</option>
-              <option value="5">5x</option>
-              <option value="6">6x</option>
-            </select>
-          </div>
-          <div>
-            <label style="font-size:11px;color:var(--gray-500);display:block;margin-bottom:3px;">Valor por parcela</label>
-            <input type="number" id="fechamento-valor-parcela" step="0.01" placeholder="R$ 0,00" style="font-size:13px;" oninput="calcularTotalParcelas()">
-          </div>
-        </div>
-        <div id="fechamento-parcelas-preview" style="font-size:12px;color:var(--gray-500);background:var(--gray-50);border-radius:6px;padding:.5rem .75rem;display:none;"></div>
+        <h4 style="font-size:12px;font-weight:600;color:var(--gray-700);margin-bottom:.4rem;"><i class="fas fa-money-bill-wave" style="color:#10b981;margin-right:6px;"></i>Pagamento</h4>
+        <p style="font-size:12px;color:var(--gray-500);line-height:1.4;">O valor a receber entra no Financeiro como uma dívida só, sem parcelas nem data. Os pagamentos você vai registrando lá, conforme ela pagar.</p>
       </div>
     </div>
     <div class="card-light" style="padding:1.25rem;">
@@ -463,7 +446,7 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
           <span id="badge-historico" style="font-size:11px;background:var(--gray-100);color:var(--gray-600);padding:2px 8px;border-radius:10px;font-weight:600;">0 registros</span>
           <div style="display:flex;gap:3px;background:var(--gray-100);padding:3px;border-radius:9px;">
             <button id="hist-modo-revendedoras" onclick="setHistModo('revendedoras')" style="border:none;border-radius:7px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;">Revendedoras <span id="hist-n-rev" style="opacity:.7;">0</span></button>
-            <button id="hist-modo-diretas" onclick="setHistModo('diretas')" style="border:none;border-radius:7px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;">Vendas diretas <span id="hist-n-dir" style="opacity:.7;">0</span></button>
+            <button id="hist-modo-diretas" onclick="setHistModo('diretas')" style="border:none;border-radius:7px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;">Vendas avulsas <span id="hist-n-dir" style="opacity:.7;">0</span></button>
           </div>
         </div>
         <div style="display:flex;gap:8px;">
@@ -626,6 +609,10 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
 
   <!-- FINANCEIRO -->
   <div id="subtab-financeiro" style="display:none;">
+    <div style="display:flex;gap:3px;background:var(--gray-100);padding:3px;border-radius:9px;width:fit-content;margin-bottom:1rem;">
+      <button id="fin-modo-rev" onclick="setFinModo('rev')" style="border:none;border-radius:7px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;">Revendedoras <span id="fin-n-rev" style="opacity:.7;">0</span></button>
+      <button id="fin-modo-dir" onclick="setFinModo('dir')" style="border:none;border-radius:7px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;">Vendas avulsas <span id="fin-n-dir" style="opacity:.7;">0</span></button>
+    </div>
     <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1.25rem;">
       <div class="stat-card" style="flex:1;min-width:160px;background:linear-gradient(135deg,#ef4444,#dc2626);">
         <div style="font-size:12px;color:rgba(255,255,255,.8);">Total em aberto</div>
@@ -633,7 +620,7 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
         <div id="fin-devedores-lista" style="border-top:1px solid rgba(255,255,255,.2);padding-top:6px;"></div>
       </div>
       <div class="stat-card" style="flex:1;min-width:160px;">
-        <div style="font-size:12px;color:var(--gray-500);">Revendedores com dívida</div>
+        <div id="fin-label-count" style="font-size:12px;color:var(--gray-500);">Revendedores com dívida</div>
         <div id="fin-count-devedores" style="font-size:1.5rem;font-weight:700;color:#f59e0b;">0</div>
       </div>
       <div class="stat-card" style="flex:1;min-width:160px;">
@@ -644,7 +631,7 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
     <div id="fin-lista" style="display:flex;flex-direction:column;gap:1rem;"></div>
     <div id="fin-empty" style="text-align:center;padding:3rem;display:none;">
       <i class="fas fa-check-circle" style="font-size:2.5rem;color:#10b981;display:block;margin-bottom:12px;"></i>
-      <p style="font-size:14px;color:var(--gray-400);">Nenhuma dívida em aberto</p>
+      <p id="fin-empty-txt" style="font-size:14px;color:var(--gray-400);">Nenhuma dívida em aberto</p>
     </div>
   </div>
 </div>
@@ -1110,13 +1097,17 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
       <label style="font-size:12px;font-weight:500;color:var(--gray-600);">Valor recebido (R$)</label>
       <input type="number" id="pagamento-valor" step="0.01" placeholder="0,00" style="margin-top:4px;">
     </div>
+    <div style="margin-bottom:.75rem;">
+      <label style="font-size:12px;font-weight:500;color:var(--gray-600);">Data do recebimento</label>
+      <input type="date" id="pagamento-data" style="margin-top:4px;">
+    </div>
     <div style="margin-bottom:1rem;">
       <label style="font-size:12px;font-weight:500;color:var(--gray-600);">Observação (opcional)</label>
       <input type="text" id="pagamento-obs" placeholder="Ex: Pago via Pix" style="margin-top:4px;">
     </div>
     <div style="display:flex;gap:.75rem;">
       <button onclick="fecharModal('modal-pagamento')" class="btn-secondary" style="flex:1;">Cancelar</button>
-      <button onclick="confirmarPagamento()" class="btn-primary" style="flex:1;"><i class="fas fa-check" style="margin-right:6px;"></i>Confirmar</button>
+      <button onclick="confirmarRecebimento()" class="btn-primary" style="flex:1;"><i class="fas fa-check" style="margin-right:6px;"></i>Confirmar</button>
     </div>
   </div>
 </div>
@@ -1125,17 +1116,18 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
 <div id="modal-divida-manual" class="modal-overlay">
   <div class="modal-content" style="max-width:420px;width:95%;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
-      <h3 style="font-size:1.1rem;font-weight:700;color:var(--gray-800);">Lançar Valor Manual</h3>
+      <h3 id="divida-manual-titulo" style="font-size:1.1rem;font-weight:700;color:var(--gray-800);">Nova dívida</h3>
       <button onclick="fecharModal('modal-divida-manual')" style="background:none;border:none;cursor:pointer;color:var(--gray-400);font-size:1.25rem;"><i class="fas fa-times"></i></button>
     </div>
     <div id="divida-manual-info" style="background:var(--gray-50);border-radius:8px;padding:.75rem;margin-bottom:.75rem;font-size:13px;"></div>
     <div style="margin-bottom:.75rem;">
       <label style="font-size:12px;font-weight:500;color:var(--gray-600);">Descrição</label>
-      <input type="text" id="divida-manual-descricao" placeholder="Ex: Correção fechamento 01/10" style="margin-top:4px;">
+      <input type="text" id="divida-manual-descricao" placeholder="Ex: Piercing (sem etiqueta)" style="margin-top:4px;">
     </div>
     <div style="margin-bottom:1rem;">
       <label style="font-size:12px;font-weight:500;color:var(--gray-600);">Valor (R$)</label>
       <input type="number" id="divida-manual-valor" step="0.01" placeholder="0,00" style="margin-top:4px;">
+      <div style="font-size:11px;color:var(--gray-400);margin-top:4px;">Para descontar ou corrigir um valor lançado errado, use um valor negativo.</div>
     </div>
     <div style="display:flex;gap:.75rem;">
       <button onclick="fecharModal('modal-divida-manual')" class="btn-secondary" style="flex:1;">Cancelar</button>
@@ -4304,7 +4296,7 @@ function _fechamentoJaTemLancamento(f, lancs, rev){
   if(lancs.find(function(l){ return String(l.fechamentoId)===String(f.id) || String(l.id)===String(f.id); })) return true;
   if(fDia && lancs.find(function(l){
     if(!l.data || new Date(l.data).toDateString()!==fDia) return false;
-    if(l.fechamentoId==='manual') return false;
+    if(l.fechamentoId==='manual' || l.fechamentoId==='pagamento') return false;
     if(!l.fechamentoId) return true;
     // fechamentoId que não bate com nenhum fechamento conhecido (ex.: id gerado no app x id gravado pela planilha)
     return !historicFechamentos.find(function(h){ return String(h.id)===String(l.fechamentoId); });
@@ -4313,11 +4305,40 @@ function _fechamentoJaTemLancamento(f, lancs, rev){
   return false;
 }
 
+// Nomes: compara sem diferenciar maiúsculas/espaços (a planilha às vezes grava "Maria " ou "maria").
+function _normNome(s){ var n=String(s==null?'':s).trim().replace(/\s+/g,' ').toLowerCase(); return n||'sem nome'; }
+function _mesmoNome(a,b){ return _normNome(a)===_normNome(b); }
+function _ehNomeRevendedora(n){ return (revendedores||[]).some(function(r){ return _mesmoNome(r.Nome,n); }); }
+// Conta de cliente de venda avulsa: não é revendedora cadastrada; nasce de um lançamento do Financeiro com o nome dele.
+function _cid(nome){ return 'c:'+encodeURIComponent(nome).replace(/'/g,'%27'); }
+function _clientesAvulsos(){
+  var mapa={}, ordem=[];
+  (window.historicFinanceiro||[]).forEach(function(l){
+    var n=String(l.revendedor==null?'':l.revendedor).trim()||'Sem nome';
+    if(_ehNomeRevendedora(n)) return;
+    var k=_normNome(n);
+    if(!mapa[k]){ mapa[k]={Nome:n, rowId:_cid(n), Contato:'', dividas:[], _cliente:true}; ordem.push(k); }
+  });
+  return ordem.map(function(k){ return mapa[k]; });
+}
+// Acha a conta (revendedora pelo rowId, ou cliente avulso por 'c:nome')
+function _acharConta(id){
+  if(id==null) return null;
+  var sid=String(id);
+  if(sid.indexOf('c:')===0){
+    var nome; try{ nome=decodeURIComponent(sid.slice(2)); }catch(e){ nome=sid.slice(2); }
+    var k=_normNome(nome);
+    return _clientesAvulsos().find(function(c){ return _normNome(c.Nome)===k; }) || {Nome:nome, rowId:_cid(nome), Contato:'', dividas:[], _cliente:true};
+  }
+  return revendedores.find(function(r){return String(r.rowId)===sid;}) || null;
+}
+
 // Monta a lista de dívidas de uma revendedora (mesma ordem usada na tela, no pagamento e na exclusão).
 function _dividasDe(r){
-  var lancs = (window.historicFinanceiro||[]).filter(function(l){ return l.revendedor === r.Nome; });
-  var fechRev = historicFechamentos.filter(function(f){
-    return f.revendedor === r.Nome && !_fechamentoJaTemLancamento(f, lancs, r);
+  var lancs = (window.historicFinanceiro||[]).filter(function(l){ return _mesmoNome(l.revendedor, r.Nome) && !_isPagto(l); });
+  // Cliente de venda avulsa: só vale o que foi lançado no Financeiro (venda com saldo em aberto ou dívida manual).
+  var fechRev = r._cliente ? [] : historicFechamentos.filter(function(f){
+    return _mesmoNome(f.revendedor, r.Nome) && !_fechamentoJaTemLancamento(f, lancs, r);
   });
   var divFech = fechRev.map(function(f){
     var valor = pN(f.lucro) || pN(f.valorVendido);
@@ -4330,121 +4351,204 @@ function _dividasDe(r){
   return lancs.concat(divFech).concat(r.dividas||[]);
 }
 
+// Pagamentos recebidos ficam como linhas do Financeiro com fechamentoId 'pagamento' (valor = quanto entrou).
+function _isPagto(l){ return !!l && String(l.fechamentoId)==='pagamento'; }
+
+// Conta corrente da revendedora: dívidas (fechamentos + valores avulsos) − pagamentos = restante.
+// Sem parcelas e sem data de vencimento: o que ela pagar abate do total.
+function _contaDe(r){
+  var dividas = _dividasDe(r);
+  var legado = [];   // valor já pago registrado direto na linha da dívida (modelo antigo)
+  dividas.forEach(function(d){ var p = pN(d.valorPago); if(p>0) legado.push({data:null, descricao:'Recebido antes: '+d.descricao, valor:p, legado:true}); });
+  var reais = (window.historicFinanceiro||[]).filter(function(l){ return _mesmoNome(l.revendedor, r.Nome) && _isPagto(l); })
+    .map(function(l){ return {id:l.id, data:l.data, descricao:l.descricao||'Pagamento', valor:pN(l.valor)}; })
+    .sort(function(a,b){ return new Date(a.data)-new Date(b.data); });
+  var pagtos = legado.concat(reais);
+  var devido = dividas.reduce(function(s,d){ return s+pN(d.valor); },0);
+  var pago = pagtos.reduce(function(s,p){ return s+p.valor; },0);
+  return {rev:r, dividas:dividas, pagtos:pagtos, devido:devido, pago:pago, restante:parseFloat((devido-pago).toFixed(2))};
+}
+
+var _finModo = 'rev';
+try{ if(localStorage.getItem('luxus_fin_modo')==='dir') _finModo='dir'; }catch(e){}
+function setFinModo(m){
+  _finModo = m==='dir' ? 'dir' : 'rev';
+  try{ localStorage.setItem('luxus_fin_modo', _finModo); }catch(e){}
+  renderFinanceiro();
+}
+function _temMovimento(c){ return c.dividas.length>0 || c.pagtos.length>0; }
+function _fechamentosSemRevendedora(){
+  // fechamento de revendedora cujo nome não bate com nenhuma cadastrada (ex.: nome diferente na aba Revendedores)
+  var m={};
+  historicFechamentos.forEach(function(f){
+    if(_ehVendaDireta(f) || _ehNomeRevendedora(f.revendedor)) return;
+    var k=_normNome(f.revendedor); if(!m[k]) m[k]={nome:f.revendedor,valor:0};
+    m[k].valor += pN(f.lucro)||pN(f.valorVendido);
+  });
+  return Object.keys(m).map(function(k){return m[k];});
+}
+
 function renderFinanceiro() {
-  // Constrói dívidas combinando: lancamentos do Sheets + fechamentos
-  var devedores = revendedores.map(function(r) {
-    var dividas = _dividasDe(r);
-    var totalDevido = dividas.reduce(function(s,d){return s+(parseFloat(d.valor)||0);},0);
-    var totalPago   = dividas.reduce(function(s,d){return s+(parseFloat(d.valorPago)||0);},0);
-    var totalAberto = dividas.filter(function(d){return !d.pago;}).reduce(function(s,d){var sl=parseFloat(d.saldo)||0;if(!sl)sl=Math.max(0,(parseFloat(d.valor)||0)-(parseFloat(d.valorPago)||0));return s+sl;},0);
-    return {rev:r, dividas:dividas, totalDevido:totalDevido, totalPago:totalPago, totalAberto:totalAberto};
-  }).filter(function(x){ return x.dividas.length > 0; });
+  var dir = _finModo==='dir';
+  var contasRev = revendedores.map(_contaDe).filter(_temMovimento);
+  var contasDir = _clientesAvulsos().map(_contaDe).filter(_temMovimento)
+    .sort(function(a,b){ return (b.restante>0.005)-(a.restante>0.005) || b.restante-a.restante || a.rev.Nome.localeCompare(b.rev.Nome); });
+  var contas = dir ? contasDir : contasRev;
+  var abertas = function(l){ return l.filter(function(c){return c.restante>0.005;}).length; };
 
-  var somaAberto   = devedores.reduce(function(s,x){ return s + x.totalAberto; }, 0);
-  var somaPago     = devedores.reduce(function(s,x){ return s + x.totalPago; }, 0); // total pago
-  var countDev     = devedores.filter(function(x){ return x.totalAberto > 0; }).length;
+  var set = function(id,t){ var e=document.getElementById(id); if(e) e.textContent=t; };
+  set('fin-n-rev', abertas(contasRev)); set('fin-n-dir', abertas(contasDir));
+  [['fin-modo-rev',!dir],['fin-modo-dir',dir]].forEach(function(x){
+    var b=document.getElementById(x[0]); if(!b) return;
+    b.style.background = x[1] ? 'white' : 'transparent'; b.style.color = x[1] ? 'var(--primary)' : 'var(--gray-600)';
+    b.style.boxShadow = x[1] ? '0 1px 2px rgba(0,0,0,.12)' : 'none';
+  });
+  set('fin-label-count', dir ? 'Clientes com dívida' : 'Revendedores com dívida');
 
-  // Cards
-  document.getElementById('fin-total-aberto').textContent    = fmt(somaAberto); // saldo real
+  var somaAberto = contas.reduce(function(s,c){ return s + Math.max(0,c.restante); }, 0);
+  var somaPago   = contas.reduce(function(s,c){ return s + c.pago; }, 0);
+  var countDev   = abertas(contas);
+
+  document.getElementById('fin-total-aberto').textContent    = fmt(somaAberto);
   document.getElementById('fin-count-devedores').textContent = countDev;
   document.getElementById('fin-total-recebido').textContent  = fmt(somaPago);
 
-  // Lista devedores dentro do card "Em aberto"
   var devedoresEl = document.getElementById('fin-devedores-lista');
   if (devedoresEl) {
-    devedoresEl.innerHTML = devedores.filter(function(x){return x.totalAberto>0;}).map(function(x){
+    devedoresEl.innerHTML = contas.filter(function(c){return c.restante>0.005;}).map(function(c){
       return '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.15);">'
-        + '<span style="font-size:12px;color:rgba(255,255,255,.85);">'+x.rev.Nome+'</span>'
-        + '<span style="font-size:13px;font-weight:700;color:white;">'+fmt(x.totalAberto)+'</span>'
-        + '</div>';
-    }).join('') || '<div style="font-size:12px;color:rgba(255,255,255,.6);padding:4px 0;">Nenhum devedor</div>';
+        + '<span style="font-size:12px;color:rgba(255,255,255,.85);">'+c.rev.Nome+'</span>'
+        + '<span style="font-size:13px;font-weight:700;color:white;">'+fmt(c.restante)+'</span></div>';
+    }).join('') || '<div style="font-size:12px;color:rgba(255,255,255,.6);padding:4px 0;">'+(dir?'Nenhum cliente devendo':'Nenhum devedor')+'</div>';
   }
 
   var lista = document.getElementById('fin-lista');
   var empty = document.getElementById('fin-empty');
-  if (!devedores.length) { lista.innerHTML=''; empty.style.display='block'; return; }
+  var topo = '<div style="display:flex;justify-content:flex-end;"><button onclick="abrirDividaManual()" class="btn-secondary" style="padding:6px 14px;font-size:13px;"><i class="fas fa-plus" style="margin-right:6px;"></i>'+(dir?'Nova dívida de cliente':'Nova dívida')+'</button></div>';
+  if(!dir){
+    var orf = _fechamentosSemRevendedora();
+    if(orf.length) topo = '<div style="background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:8px;padding:8px 12px;font-size:12px;"><i class="fas fa-exclamation-triangle" style="margin-right:6px;"></i>Há fechamento de '
+      + orf.map(function(o){ return '“'+o.nome+'” ('+fmt(o.valor)+')'; }).join(', ')
+      + ' sem revendedora cadastrada com esse nome — por isso não aparece aqui. Confira o nome na aba Revendedores.</div>' + topo;
+  }
+  set('fin-empty-txt', dir ? 'Nenhuma dívida de venda avulsa' : 'Nenhuma dívida em aberto');
+  if (!contas.length) { lista.innerHTML=topo; empty.style.display='block'; return; }
   empty.style.display='none';
 
-  lista.innerHTML = devedores.map(function(x) {
-    var r = x.rev;
+  var th = function(t,al,cor){ return '<th style="padding:6px 10px;text-align:'+al+';font-size:11px;color:'+(cor||'var(--gray-500)')+';font-weight:600;border-bottom:2px solid var(--gray-200);">'+t+'</th>'; };
+  lista.innerHTML = topo + contas.map(function(c) {
+    var r = c.rev, rest = c.restante, ehCli = !!r._cliente;
+    var corRest = rest>0.005 ? '#ef4444' : '#10b981';
+    var rid = String(r.rowId).replace(/'/g,"\\'");
     var html = '<div class="card-light" style="padding:1.25rem;">'
-      // Cabeçalho revendedor
-      + '<div style="display:flex;align-items:center;gap:12px;margin-bottom:1rem;">'
-      + '<div style="width:40px;height:40px;border-radius:50%;background:#E6F1FB;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#185FA5;flex-shrink:0;">'+(r.Nome||'?').slice(0,2).toUpperCase()+'</div>'
-      + '<div style="flex:1;"><div style="font-weight:600;font-size:15px;">'+r.Nome+'</div>'
-      + (r.Contato?'<div style="font-size:12px;color:var(--gray-500);">'+r.Contato+'</div>':'')+'</div>'
-      + '<div style="text-align:right;">'
-      + (x.totalAberto>0
-          ? '<div style="font-size:11px;color:var(--gray-500);">Saldo devedor</div><div style="font-size:1.25rem;font-weight:700;color:#ef4444;">'+fmt(x.totalAberto)+'</div>'
-          : '<div style="font-size:13px;font-weight:700;color:#10b981;">✓ Quitado</div>')
+      + '<div style="display:flex;align-items:center;gap:12px;margin-bottom:1rem;flex-wrap:wrap;">'
+      + '<div style="width:40px;height:40px;border-radius:50%;background:'+(ehCli?'#FEF3C7':'#E6F1FB')+';display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:'+(ehCli?'#B45309':'#185FA5')+';flex-shrink:0;">'+(r.Nome||'?').slice(0,2).toUpperCase()+'</div>'
+      + '<div style="flex:1;min-width:140px;"><div style="font-weight:600;font-size:15px;">'+r.Nome+'</div>'+(ehCli?'<div style="font-size:12px;color:var(--gray-500);">Venda avulsa</div>':(r.Contato?'<div style="font-size:12px;color:var(--gray-500);">'+r.Contato+'</div>':''))+'</div>'
+      + '<div style="display:flex;gap:1.25rem;text-align:right;">'
+      + '<div><div style="font-size:11px;color:var(--gray-500);">Devido</div><div style="font-size:14px;font-weight:700;color:#ef4444;">'+fmt(c.devido)+'</div></div>'
+      + '<div><div style="font-size:11px;color:var(--gray-500);">Pago</div><div style="font-size:14px;font-weight:700;color:#10b981;">'+fmt(c.pago)+'</div></div>'
+      + '<div><div style="font-size:11px;color:var(--gray-500);">'+(rest<-0.005?(ehCli?'Crédito dele(a)':'Crédito dela'):'Restante')+'</div><div style="font-size:1.25rem;font-weight:700;color:'+corRest+';">'+(Math.abs(rest)<=0.005?'✓ Quitado':fmt(Math.abs(rest)))+'</div></div>'
       + '</div>'
-      + '<button onclick="abrirDividaManual(\''+r.rowId+'\')" title="Lançar valor manual (ex: correção)" style="background:none;border:1px solid var(--gray-300);color:var(--gray-600);border-radius:6px;padding:6px 9px;cursor:pointer;margin-left:8px;"><i class="fas fa-plus"></i></button>'
-      + '</div>'
-      // Tabela de lançamentos
-      + '<table style="width:100%;border-collapse:collapse;font-size:13px;">'
-      + '<thead><tr style="background:var(--gray-50);">'
-      + '<th style="padding:6px 10px;text-align:left;font-size:11px;color:var(--gray-500);font-weight:600;border-bottom:2px solid var(--gray-200);">Data</th>'
-      + '<th style="padding:6px 10px;text-align:left;font-size:11px;color:var(--gray-500);font-weight:600;border-bottom:2px solid var(--gray-200);">Descrição</th>'
-      + '<th style="padding:6px 10px;text-align:right;font-size:11px;color:#ef4444;font-weight:600;border-bottom:2px solid var(--gray-200);">Devido</th>'
-      + '<th style="padding:6px 10px;text-align:right;font-size:11px;color:#10b981;font-weight:600;border-bottom:2px solid var(--gray-200);">Pago</th>'
-      + '<th style="padding:6px 10px;text-align:right;font-size:11px;color:var(--gray-500);font-weight:600;border-bottom:2px solid var(--gray-200);">Saldo</th>'
-      + '<th style="padding:6px 10px;border-bottom:2px solid var(--gray-200);"></th>'
-      + '</tr></thead><tbody>';
-
-    x.dividas.forEach(function(d, di) {
-      var saldo = (d.saldo !== undefined && d.saldo !== null ? parseFloat(d.saldo) : parseFloat(d.valor)||0);
-      var pago  = parseFloat(d.valorPago)||0;
-      var quitado = d.pago;
-      var bg = quitado ? '#f0fdf4' : (saldo > 0 ? 'white' : 'white');
-
-      // Linha principal da dívida
-      html += '<tr style="background:'+bg+';border-bottom:1px solid var(--gray-100);" onmouseover="this.style.background=\'var(--gray-50)\'" onmouseout="this.style.background=\''+bg+'\'">'
-        + '<td style="padding:8px 10px;white-space:nowrap;color:var(--gray-600);">'+new Date(d.data).toLocaleDateString('pt-BR')+'</td>'
-        + '<td style="padding:8px 10px;color:var(--gray-700);">'+d.descricao+'</td>'
-        + '<td style="padding:8px 10px;text-align:right;font-weight:600;color:#ef4444;">'+fmt(parseFloat(d.valor)||0)+'</td>'
-        + '<td style="padding:8px 10px;text-align:right;font-weight:600;color:#10b981;">'+(pago>0?fmt(pago):'—')+'</td>'
-        + '<td style="padding:8px 10px;text-align:right;font-weight:700;color:'+(quitado?'#10b981':(saldo>0?'#ef4444':'#10b981'))+';">'+(quitado?'Quitado':fmt(saldo))+'</td>'
-        + '<td style="padding:8px 10px;text-align:right;white-space:nowrap;">'
-        + (!quitado?'<button onclick="abrirPagamento(\''+r.rowId+'\','+di+')" class="btn-primary" style="padding:3px 10px;font-size:12px;">Pagar</button> ':'')
-        + '<button onclick="excluirDivida(\''+r.rowId+'\','+di+')" style="background:none;border:1px solid #fca5a5;color:#dc2626;border-radius:6px;padding:3px 7px;cursor:pointer;font-size:12px;"><i class="fas fa-trash"></i></button>'
-        + '</td></tr>';
-
-      // Linhas de pagamentos parciais
-      (d.historicoPagamentos||[]).forEach(function(pg) {
-        html += '<tr style="background:#f8fafc;border-bottom:1px solid var(--gray-100);">'
-          + '<td style="padding:5px 10px 5px 22px;color:var(--gray-400);font-size:11px;white-space:nowrap;">↳ '+new Date(pg.data).toLocaleDateString('pt-BR')+'</td>'
-          + '<td style="padding:5px 10px;color:var(--gray-400);font-size:11px;">'+(pg.obs||'Pagamento parcial')+'</td>'
-          + '<td colspan="2" style="padding:5px 10px;text-align:right;font-size:11px;color:#10b981;font-weight:600;">'+fmt(pg.valor)+'</td>'
-          + '<td colspan="2"></td></tr>';
-      });
+      + '<div style="display:flex;gap:6px;">'
+      + '<button onclick="abrirDividaManual(\''+rid+'\')" class="btn-secondary" style="padding:6px 10px;font-size:12px;" title="Acrescentar uma dívida (ex.: item sem etiqueta)"><i class="fas fa-plus" style="margin-right:4px;"></i>Dívida</button>'
+      + '<button onclick="abrirRecebimento(\''+rid+'\')" class="btn-primary" style="padding:6px 12px;font-size:12px;"><i class="fas fa-hand-holding-usd" style="margin-right:4px;"></i>Receber</button>'
+      + '</div></div>'
+      // Dívidas
+      + '<div style="font-size:11px;font-weight:700;color:#ef4444;text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px;">Dívidas</div>'
+      + '<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:1rem;"><thead><tr style="background:var(--gray-50);">'
+      + th('Data','left') + th('Descrição','left') + th('Valor','right','#ef4444') + '<th style="border-bottom:2px solid var(--gray-200);"></th></tr></thead><tbody>';
+    c.dividas.forEach(function(d, di){
+      var v = pN(d.valor);
+      html += '<tr style="border-bottom:1px solid var(--gray-100);">'
+        + '<td style="padding:7px 10px;white-space:nowrap;color:var(--gray-600);">'+new Date(d.data).toLocaleDateString('pt-BR')+'</td>'
+        + '<td style="padding:7px 10px;color:var(--gray-700);">'+d.descricao+'</td>'
+        + '<td style="padding:7px 10px;text-align:right;font-weight:600;color:'+(v<0?'#10b981':'#ef4444')+';">'+fmt(v)+'</td>'
+        + '<td style="padding:7px 10px;text-align:right;"><button onclick="excluirDivida(\''+rid+'\','+di+')" style="background:none;border:1px solid #fca5a5;color:#dc2626;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:12px;"><i class="fas fa-trash"></i></button></td></tr>';
     });
-
-    // Totais do revendedor
-    html += '<tr style="background:var(--gray-50);border-top:2px solid var(--gray-200);">'
-      + '<td colspan="2" style="padding:8px 10px;font-size:12px;font-weight:600;color:var(--gray-600);">Total</td>'
-      + '<td style="padding:8px 10px;text-align:right;font-weight:700;color:#ef4444;">'+fmt(x.totalDevido)+'</td>'
-      + '<td style="padding:8px 10px;text-align:right;font-weight:700;color:#10b981;">'+fmt(x.totalPago)+'</td>'
-      + '<td style="padding:8px 10px;text-align:right;font-weight:700;color:'+(x.totalAberto>0?'#ef4444':'#10b981')+';">'+(x.totalAberto>0?fmt(x.totalAberto):'Quitado')+'</td>'
-      + '<td></td></tr>';
-
+    if(!c.dividas.length) html += '<tr><td colspan="4" style="padding:8px 10px;color:var(--gray-400);font-size:12px;">Nenhuma dívida lançada.</td></tr>';
+    html += '</tbody></table>'
+      // Pagamentos
+      + '<div style="font-size:11px;font-weight:700;color:#10b981;text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px;">Pagamentos recebidos</div>'
+      + '<table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="background:var(--gray-50);">'
+      + th('Data','left') + th('Descrição','left') + th('Valor','right','#10b981') + '</tr></thead><tbody>';
+    c.pagtos.forEach(function(p){
+      html += '<tr style="border-bottom:1px solid var(--gray-100);">'
+        + '<td style="padding:7px 10px;white-space:nowrap;color:var(--gray-600);">'+(p.data?new Date(p.data).toLocaleDateString('pt-BR'):'—')+'</td>'
+        + '<td style="padding:7px 10px;color:var(--gray-700);">'+p.descricao+'</td>'
+        + '<td style="padding:7px 10px;text-align:right;font-weight:600;color:'+(p.valor<0?'#ef4444':'#10b981')+';">'+fmt(p.valor)+'</td></tr>';
+    });
+    if(!c.pagtos.length) html += '<tr><td colspan="3" style="padding:8px 10px;color:var(--gray-400);font-size:12px;">Nenhum pagamento ainda.</td></tr>';
     html += '</tbody></table></div>';
     return html;
   }).join('');
 }
-var _dividaManualRevId = null;
-function abrirDividaManual(revId){
-  var rev = revendedores.find(function(r){return String(r.rowId)===String(revId);});
+var _recebimentoRevId = null;
+function abrirRecebimento(revId){
+  var rev = _acharConta(revId);
   if(!rev) return;
-  _dividaManualRevId = revId;
-  document.getElementById('divida-manual-info').innerHTML =
-    '<div style="display:flex;justify-content:space-between;"><span style="color:var(--gray-600);">Revendedor</span><strong>'+rev.Nome+'</strong></div>';
+  _recebimentoRevId = revId;
+  var c = _contaDe(rev);
+  document.getElementById('pagamento-info').innerHTML =
+    '<div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="color:var(--gray-600);">'+(rev._cliente?'Cliente':'Revendedor')+'</span><strong>'+rev.Nome+'</strong></div>'
+    +'<div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="color:var(--gray-600);">Total devido</span><b>'+fmt(c.devido)+'</b></div>'
+    +'<div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span style="color:var(--gray-600);">Já pago</span><span style="color:#10b981;font-weight:600;">'+fmt(c.pago)+'</span></div>'
+    +'<div style="display:flex;justify-content:space-between;"><span style="color:var(--gray-600);">Restante</span><strong style="color:#ef4444;font-size:1.1rem;">'+fmt(Math.max(0,c.restante))+'</strong></div>';
+  document.getElementById('pagamento-valor').value = c.restante>0 ? c.restante.toFixed(2) : '';
+  var h=new Date(); document.getElementById('pagamento-data').value = h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0')+'-'+String(h.getDate()).padStart(2,'0');
+  document.getElementById('pagamento-obs').value = '';
+  abrirModal('modal-pagamento');
+}
+function confirmarRecebimento(){
+  var rev = _acharConta(_recebimentoRevId);
+  if(!rev) return;
+  var valor = parseFloat(document.getElementById('pagamento-valor').value)||0;
+  if(!valor){ showToast('Informe o valor recebido','warning'); return; }
+  valor = parseFloat(valor.toFixed(2));
+  var obs = (document.getElementById('pagamento-obs').value||'').trim();
+  var dv = (document.getElementById('pagamento-data').value||'').split('-'), agora = new Date();
+  var quando = dv.length===3 ? new Date(Number(dv[0]),Number(dv[1])-1,Number(dv[2]),agora.getHours(),agora.getMinutes(),0).toISOString() : agora.toISOString();
+  var antes = _contaDe(rev);
+  var lanc = { id:Date.now(), data:quando, revendedor:rev.Nome, descricao:'Pagamento'+(obs?' — '+obs:''),
+    valor:valor, valorPago:valor, saldo:0, pago:true, fechamentoId:'pagamento', historicoPagamentos:[] };
+  if(!window.historicFinanceiro) window.historicFinanceiro=[];
+  window.historicFinanceiro.unshift(lanc);
+  syncDrive({action:'addLancamentoFinanceiro', id:lanc.id, data:lanc.data, revendedor:lanc.revendedor, descricao:lanc.descricao,
+    valor:valor, valorPago:valor, saldo:0, pago:true, fechamentoId:'pagamento'});
+  fecharModal('modal-pagamento');
+  renderFinanceiro();
+  var rest = parseFloat((antes.restante - valor).toFixed(2));
+  showToast(rest>0.005 ? 'Pagamento de '+fmt(valor)+' registrado — restante: '+fmt(rest) : rest<-0.005 ? 'Pagamento registrado — ela fica com crédito de '+fmt(-rest) : 'Pagamento registrado — quitado!','success');
+  _recebimentoRevId = null;
+}
+var _dividaManualRevId = null, _dividaManualCliente = false;
+function abrirDividaManual(revId){
+  var rev = revId ? _acharConta(revId) : null;
+  _dividaManualRevId = rev ? revId : null;
+  // sem conta definida: na aba Vendas avulsas digita-se o nome do cliente; na aba Revendedoras escolhe-se a revendedora
+  _dividaManualCliente = rev ? !!rev._cliente : _finModo==='dir';
+  var tit=document.getElementById('divida-manual-titulo'); if(tit) tit.textContent = _dividaManualCliente ? 'Nova dívida de cliente' : 'Nova dívida';
+  document.getElementById('divida-manual-info').innerHTML = rev
+    ? '<div style="display:flex;justify-content:space-between;"><span style="color:var(--gray-600);">'+(rev._cliente?'Cliente':'Revendedor')+'</span><strong>'+rev.Nome+'</strong></div>'
+    : _dividaManualCliente
+      ? '<label style="font-size:12px;color:var(--gray-600);display:block;margin-bottom:4px;">Cliente</label><input type="text" id="divida-manual-cliente" list="divida-manual-clientes" placeholder="Nome do cliente" autocomplete="off" style="width:100%;"><datalist id="divida-manual-clientes">'
+        + _clientesAvulsos().map(function(c){ return '<option value="'+c.Nome.replace(/"/g,'&quot;')+'">'; }).join('') + '</datalist>'
+      : '<label style="font-size:12px;color:var(--gray-600);display:block;margin-bottom:4px;">Revendedor</label><select id="divida-manual-rev" onchange="_dividaManualRevId=this.value||null" style="width:100%;"><option value="">Escolha...</option>'
+        + revendedores.map(function(r){ return '<option value="'+r.rowId+'">'+r.Nome+'</option>'; }).join('') + '</select>';
   document.getElementById('divida-manual-descricao').value = '';
   document.getElementById('divida-manual-valor').value = '';
   abrirModal('modal-divida-manual');
 }
 function confirmarDividaManual(){
-  var rev = revendedores.find(function(r){return String(r.rowId)===String(_dividaManualRevId);});
-  if(!rev) return;
+  var rev = null;
+  if(_dividaManualCliente && !_dividaManualRevId){
+    var nomeCli = (document.getElementById('divida-manual-cliente').value||'').trim().replace(/\s+/g,' ');
+    if(!nomeCli){ showToast('Informe o nome do cliente','warning'); return; }
+    if(_ehNomeRevendedora(nomeCli)){ showToast('"'+nomeCli+'" é uma revendedora — lance a dívida na aba Revendedoras','warning'); return; }
+    rev = _acharConta(_cid(nomeCli));
+  } else {
+    rev = _acharConta(_dividaManualRevId);
+  }
+  if(!rev){ showToast(_dividaManualCliente?'Informe o nome do cliente':'Escolha a revendedora','warning'); return; }
   var descricao = document.getElementById('divida-manual-descricao').value.trim();
   var valor = parseFloat(document.getElementById('divida-manual-valor').value)||0;
   if(!descricao){showToast('Informe uma descrição','warning');return;}
@@ -4468,15 +4572,16 @@ function confirmarDividaManual(){
   fecharModal('modal-divida-manual');
   renderFinanceiro();
   showToast('Valor lançado!','success');
+  _dividaManualRevId = null;
 }
 function excluirDivida(revId, diIdx){
-  var rev=revendedores.find(function(r){return String(r.rowId)===String(revId);});
+  var rev=_acharConta(revId);
   if(!rev)return;
   var d=_dividasDe(rev)[diIdx];
   if(!d)return;
   var idx=(rev.dividas||[]).indexOf(d);
   if(idx===-1){
-    showToast('Esta linha vem da planilha — pra apagar ou corrigir, edite direto na aba '+(d._sintetizada?'Fechamentos (coluna lucro)':'Financeiro'),'warning');
+    showToast('Esta linha já está salva na planilha e não dá para apagar pelo app. Para corrigir, lance um valor negativo (ou edite direto na aba '+(d._sintetizada?'Fechamentos':'Financeiro')+').','warning');
     return;
   }
   if(!confirm('Excluir esta dívida?'))return;
@@ -6231,8 +6336,11 @@ function nomeArquivo(prefixo, data, revendedor){
   var rev=(revendedor||'').replace(/\s+/g,'_').replace(/[^a-zA-Z0-9_]/g,'');
   return prefixo+'_'+hh+mi+'_'+dd+mm+aa+'_'+rev;
 }
-function salvarReciboNoDrive(){
-  if(!_reciboFechamento) return;
+function salvarReciboNoDrive(depois){
+  // 'depois' (opcional): função chamada com a URL do Drive quando salvar, ou com null se falhar — usado pelo botão WhatsApp.
+  // (quando vem de onclick o argumento é um evento, não uma função — por isso o typeof)
+  var _depois = (typeof depois==='function') ? depois : null;
+  if(!_reciboFechamento){ if(_depois) _depois(null); return; }
   var btn=document.getElementById('btn-salvar-recibo');
   if(btn){btn.disabled=true;btn.innerHTML='<i class="fas fa-spinner fa-spin" style="margin-right:6px;"></i>Salvando...';}
   // Cola assinatura
@@ -6252,6 +6360,7 @@ function salvarReciboNoDrive(){
     _terminou=true;
     if(btn){btn.disabled=false;btn.innerHTML='<i class="fas fa-cloud-upload-alt" style="margin-right:6px;"></i>Salvar no Drive';btn.onclick=salvarReciboNoDrive;}
     showToast('O Drive demorou demais pra responder — tente salvar de novo','warning');
+    if(_depois) _depois(null);
   },90000);
 
   function enviarParaDrive(dataUrl){
@@ -6260,15 +6369,18 @@ function salvarReciboNoDrive(){
       _terminou=true;clearTimeout(_watchdog);
       if(btn){btn.disabled=false;}
       if(res&&res.success&&res.url){
-        var idx=historicFechamentos.findIndex(function(f){return f.id===reg.id;});
+        var idx=historicFechamentos.findIndex(function(f){return String(f.id)===String(reg.id);});
         if(idx!==-1){historicFechamentos[idx].reciboUrl=res.url;historicFechamentos[idx].assinado=true;}
         syncDrive({action:'updateFechamentoUrl',id:reg.id,reciboUrl:res.url});
         if(btn){btn.innerHTML='<i class="fas fa-external-link-alt" style="margin-right:6px;"></i>Abrir PDF';btn.onclick=function(){window.open(res.url,'_blank');};}
-        mostrarLinkRecibo(res.url,reg.revendedor);
+        reg.reciboUrl=res.url;
+        if(!_depois) mostrarLinkRecibo(res.url,reg.revendedor);
         renderHistorico();
+        if(_depois) _depois(res.url);
       } else {
         if(btn){btn.innerHTML='<i class="fas fa-cloud-upload-alt" style="margin-right:6px;"></i>Salvar no Drive';btn.onclick=salvarReciboNoDrive;}
         showToast('Erro ao salvar — tente novamente','warning');
+        if(_depois) _depois(null);
       }
     });
   }
@@ -6385,7 +6497,7 @@ function _downloadCanvas(c,reg,callback){
     var nomeArq=nomeArquivo('recibo',reg.data,reg.revendedor);
     syncDriveComCallback({action:'salvarRecibo',nomeArquivo:nomeArq,imagemBase64:dataUrl}, function(res){
       if(res&&res.success&&res.url){
-        var idx=historicFechamentos.findIndex(function(f){return f.id===reg.id;});
+        var idx=historicFechamentos.findIndex(function(f){return String(f.id)===String(reg.id);});
         if(idx!==-1) historicFechamentos[idx].reciboUrl=res.url;
         syncDrive({action:'updateFechamentoUrl',id:reg.id,reciboUrl:res.url});
         mostrarLinkRecibo(res.url, reg.revendedor);
@@ -6422,13 +6534,7 @@ function _waNumero(rev){
   return '55'+d;
 }
 function _fmtBR(v){ return 'R$ '+pN(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
-function compartilharWhatsApp(){
-  var reg=_reciboFechamento;
-  if(!reg)return;
-  var rev=revendedores.find(function(r){return r.Nome===reg.revendedor;});
-  var numero=_waNumero(rev);
-  var hf=(typeof historicFechamentos!=='undefined'&&reg.id!=null)?historicFechamentos.find(function(h){return h.id===reg.id;}):null;
-  if(!reg.reciboUrl && hf && hf.reciboUrl) reg.reciboUrl=hf.reciboUrl;
+function _montarMsgFechamento(reg, url, assinado){
   var msg='*Recibo de Fechamento — '+(localStorage.getItem('luxus_titulo')||'LUXUS')+'*\n\n'
     +'Revendedor: '+reg.revendedor+'\n'
     +'Data: '+new Date(reg.data).toLocaleDateString('pt-BR')+'\n\n'
@@ -6438,11 +6544,34 @@ function compartilharWhatsApp(){
     +'Total vendido: '+_fmtBR(reg.valorVendido)+'\n'
     +'Comissão ('+reg.percentual+'%): '+_fmtBR(reg.comissao)+'\n'
     +'*A receber: '+_fmtBR(reg.lucro)+'*';
-  if(reg.reciboUrl) msg+='\n\n📄 *Recibo assinado:*\n'+reg.reciboUrl;
-  var url='https://wa.me/'+numero+'?text='+encodeURIComponent(msg);
-  window.open(url,'_blank');
-  if(!numero) showToast('Revendedor sem WhatsApp válido cadastrado — escolha o contato no WhatsApp.','warning');
-  else if(!reg.reciboUrl) showToast('Dica: clique em "Salvar no Drive" antes para incluir o link do recibo assinado na mensagem.','info');
+  if(url) msg+='\n\n📄 *'+(assinado?'Recibo assinado':'Recibo do fechamento')+' (PDF):*\n'+url;
+  return msg;
+}
+function compartilharWhatsApp(){
+  var reg=_reciboFechamento;
+  if(!reg)return;
+  var rev=revendedores.find(function(r){return r.Nome===reg.revendedor;});
+  var numero=_waNumero(rev);
+  var hf=(typeof historicFechamentos!=='undefined'&&reg.id!=null)?historicFechamentos.find(function(h){return String(h.id)===String(reg.id);}):null;
+  if(!reg.reciboUrl && hf && hf.reciboUrl) reg.reciboUrl=hf.reciboUrl;
+  var assinado = !!(_assinaturaDados || (hf&&hf.assinado));
+  if(!numero){ showToast('Revendedor sem WhatsApp válido cadastrado — escolha o contato no WhatsApp.','warning'); }
+  var abrir=function(url,janela){
+    var link='https://wa.me/'+numero+'?text='+encodeURIComponent(_montarMsgFechamento(reg,url,assinado));
+    if(janela && !janela.closed){ janela.location.href=link; } else { window.open(link,'_blank'); }
+  };
+  // Já tem o link do Drive: abre direto.
+  if(reg.reciboUrl){ abrir(reg.reciboUrl,null); return; }
+  // Ainda não foi salvo: salva no Drive primeiro e só então abre o WhatsApp, já com o link na mensagem.
+  // (abre a janela agora, no clique, pra o navegador não bloquear o pop-up; ela é preenchida quando o link chegar)
+  var janela=null;
+  try{ janela=window.open('about:blank','_blank'); if(janela) janela.document.write('<p style="font-family:sans-serif;padding:2rem;">Salvando o recibo no Drive…</p>'); }catch(e){ janela=null; }
+  showToast('Salvando o recibo no Drive para incluir o link na mensagem…','info');
+  salvarReciboNoDrive(function(url){
+    if(url){ abrir(url,janela); return; }
+    if(janela && !janela.closed) janela.close();
+    showToast('Não consegui salvar no Drive, então a mensagem não foi aberta. Tente de novo.','warning');
+  });
 }
 
 var _pendingFechamento = null;
@@ -6541,24 +6670,21 @@ function _executarFechamento(vendidos, devolvidos, opcaoDevolvidos, dataVenda, n
 
   // Parcelas
   var fechId=Date.now(); // mesmo id usado no reg abaixo, pra linkar as dívidas a este fechamento e não duplicar no Financeiro
-  var nParc=parseInt(document.getElementById('fechamento-parcelas').value)||1;
-  var vParc=parseFloat(document.getElementById('fechamento-valor-parcela').value)||(luc/nParc);
+  var nParc=1, vParc=luc;   // sem parcelas: uma dívida só com o total a receber
   var dividas=[];
   if(luc>0){
-    for(var p=1;p<=nParc;p++){
-      dividas.push({
-        id:fechId+p,
-        fechamentoId:fechId,
-        data:dataVenda,
-        descricao:'Parcela '+p+'/'+nParc+' — Fechamento '+new Date().toLocaleDateString('pt-BR'),
-        valor:parseFloat(vParc.toFixed(2)),
-        valorPago:0,
-        saldo:parseFloat(vParc.toFixed(2)),
-        pago:false,
-        tipo:'recebimento',
-        historicoPagamentos:[]
-      });
-    }
+    dividas.push({
+      id:fechId+1,
+      fechamentoId:fechId,
+      data:dataVenda,
+      descricao:'Fechamento — '+(maletasFechadas&&maletasFechadas.length?maletasFechadas.map(function(m){return m.nome;}).join(', '):new Date().toLocaleDateString('pt-BR')),
+      valor:parseFloat(luc.toFixed(2)),
+      valorPago:0,
+      saldo:parseFloat(luc.toFixed(2)),
+      pago:false,
+      tipo:'recebimento',
+      historicoPagamentos:[]
+    });
     // Grava cada parcela como lançamento REAL na aba Financeiro (sobrevive a recarregar a página).
     // Antes ficava só em rev.dividas, que não tem coluna na planilha e se perdia ao reabrir o app.
     if(!window.historicFinanceiro) window.historicFinanceiro=[];
@@ -6585,9 +6711,6 @@ function _executarFechamento(vendidos, devolvidos, opcaoDevolvidos, dataVenda, n
   produtosConsignados=[];devolucoes=[];
   document.getElementById('lista-devolucoes').innerHTML='';
   document.getElementById('lista-devolucoes-empty').style.display='block';
-  document.getElementById('fechamento-parcelas').value='1';
-  document.getElementById('fechamento-valor-parcela').value='';
-  document.getElementById('fechamento-parcelas-preview').style.display='none';
   atualizarResumoFechamento();renderConsignados();renderDashboard();renderHistorico();
   showToast(opcaoDevolvidos==='revendedora'&&devolvidos.length?'Fechamento concluído! '+devolvidos.length+' item(s) continuam com '+nome+' (nova maleta)':'Fechamento concluído!','success');
   if(novaMaletaCont){ try{renderMaletasAtivas();renderListaMaletas();}catch(e){} }
