@@ -398,7 +398,7 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
         <h4 style="font-size:12px;font-weight:600;color:var(--gray-700);margin-bottom:8px;">Registrar Devolução</h4>
         <div style="display:flex;gap:6px;margin-bottom:8px;">
           <input type="text" id="fechamento-codigo" class="barcode-input" placeholder="Código do produto" onkeydown="if(event.key==='Enter'){event.preventDefault();registrarDevolucao();}" style="flex:1;">
-          <button onclick="abrirScanner('fechamento-codigo')" class="btn-secondary" style="padding:6px 10px;flex-shrink:0;" title="Usar câmera"><i class="fas fa-camera"></i></button>
+          <button onclick="abrirScanner('fechamento-codigo',registrarDevolucao)" class="btn-secondary" style="padding:6px 10px;flex-shrink:0;" title="Usar câmera"><i class="fas fa-camera"></i></button>
         </div>
         <button onclick="registrarDevolucao()" class="btn-primary" style="width:100%;"><i class="fas fa-undo" style="margin-right:6px;"></i>Registrar</button>
       </div>
@@ -964,7 +964,7 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
       <div style="font-size:11px;color:#065f46;margin-bottom:4px;">Código lido</div>
       <div id="scanner-codigo-lido" style="font-family:monospace;font-size:1.1rem;font-weight:700;color:#059669;"></div>
     </div>
-    <button onclick="fecharScanner()" class="btn-secondary" style="width:100%;">Cancelar</button>
+    <button onclick="fecharScanner()" class="btn-secondary" style="width:100%;">Fechar câmera</button>
   </div>
 </div>
 
@@ -3287,7 +3287,9 @@ function abrirAjusteMaleta(nomeRev){
     +'<h3 style="font-size:1rem;font-weight:700;color:var(--gray-800);"><i class="fas fa-sliders-h" style="color:#b45309;margin-right:8px;"></i>Ajuste de maleta</h3>'
     +'<button onclick="fecharModal(\'modal-ajuste-maleta\')" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--gray-400);">×</button></div>'
     +'<p style="font-size:12px;color:var(--gray-600);margin-bottom:.75rem;">Bipe ou digite os códigos dos itens de <b>'+nomeRev+'</b> que você levou de volta. Eles voltam para o <b>estoque</b> e saem da contagem da maleta. Não é um fechamento.</p>'
-    +'<input type="text" id="aj-codigo" placeholder="Código do item + Enter" onkeydown="if(event.key===\'Enter\'){event.preventDefault();_ajAdicionar();}" style="font-size:14px;margin-bottom:.5rem;">'
+    +'<div style="display:flex;gap:6px;margin-bottom:.5rem;">'
+    +'<input type="text" id="aj-codigo" placeholder="Código do item + Enter" onkeydown="if(event.key===\'Enter\'){event.preventDefault();_ajAdicionar();}" style="font-size:14px;flex:1;">'
+    +'<button onclick="abrirScanner(\'aj-codigo\',_ajAdicionar)" class="btn-secondary" style="padding:6px 10px;flex-shrink:0;" title="Usar câmera"><i class="fas fa-camera"></i></button></div>'
     +'<div id="aj-lista" style="max-height:240px;overflow-y:auto;margin-bottom:.75rem;"></div>'
     +'<label style="font-size:12px;font-weight:500;color:var(--gray-600);display:block;margin-bottom:4px;">Data do ajuste</label>'
     +'<input type="date" id="aj-data" value="'+iso+'" style="font-size:14px;margin-bottom:1rem;">'
@@ -7602,6 +7604,106 @@ function sugerirCategoriaCR(){
     });
   });
 })();
+
+// =====================================================
+// LEITOR DE CÓDIGO DE BARRAS PELA CÂMERA (botões de câmera nos campos de código)
+// =====================================================
+var _scanner = {inst:null, alvo:'', cb:null, ultimo:'', ultimoT:0, iniciando:false};
+
+function _scannerBip(){
+  try{ var C=window.AudioContext||window.webkitAudioContext; if(C){ var a=new C(); var o=a.createOscillator(), g=a.createGain();
+    o.connect(g); g.connect(a.destination); o.frequency.value=1000; g.gain.value=.08; o.start(); setTimeout(function(){ try{o.stop();a.close();}catch(e){} },120); } }catch(e){}
+  try{ if(navigator.vibrate) navigator.vibrate(60); }catch(e){}
+}
+function _scannerStatus(msg, erro){
+  var st=document.getElementById('scanner-status'); if(!st) return;
+  st.textContent=msg; st.style.color = erro ? '#dc2626' : 'var(--gray-500)';
+}
+// a biblioteca vem do unpkg; se não carregou, tenta uma segunda fonte
+function _scannerCarregarLib(depois){
+  if(typeof Html5Qrcode!=='undefined'){ depois(true); return; }
+  var sc=document.createElement('script');
+  sc.src='https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';
+  sc.onload=function(){ depois(typeof Html5Qrcode!=='undefined'); };
+  sc.onerror=function(){ depois(false); };
+  document.head.appendChild(sc);
+}
+
+function abrirScanner(idCampo, callback){
+  if(_scanner.iniciando) return;
+  if(!window.isSecureContext && location.hostname!=='localhost'){ showToast('A câmera só funciona em página segura (https).','warning'); return; }
+  _scanner.alvo=idCampo; _scanner.cb=callback||null; _scanner.ultimo=''; _scanner.ultimoT=0;
+  var res=document.getElementById('scanner-resultado'); if(res) res.style.display='none';
+  var cont=document.getElementById('scanner-container'); if(cont) cont.innerHTML='';
+  _scannerStatus('Iniciando câmera...');
+  var modal=document.getElementById('modal-scanner'); if(modal) modal.style.zIndex='1300';
+  abrirModal('modal-scanner');
+  _scanner.iniciando=true;
+  _scannerCarregarLib(function(ok){
+    if(!ok){ _scanner.iniciando=false; _scannerStatus('Não consegui carregar o leitor (precisa de internet). Digite o código.', true); return; }
+    // espera o modal aparecer para a câmera pegar o tamanho certo
+    setTimeout(_scannerIniciar, 200);
+  });
+}
+
+function _scannerIniciar(){
+  var F = (typeof Html5QrcodeSupportedFormats!=='undefined') ? Html5QrcodeSupportedFormats : null;
+  var cfg = {verbose:false};
+  if(F) cfg.formatsToSupport=[F.CODE_128,F.CODE_39,F.CODE_93,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.ITF,F.CODABAR,F.QR_CODE];
+  cfg.useBarCodeDetectorIfSupported = true;   // usa o leitor nativo do Android/Chrome quando existir
+  var inst;
+  try{ inst = new Html5Qrcode('scanner-container', cfg); }
+  catch(e){ _scanner.iniciando=false; _scannerStatus('Não consegui iniciar o leitor: '+(e&&e.message||e), true); return; }
+  _scanner.inst = inst;
+  var opcoes = { fps:10, qrbox:function(w,h){ return { width:Math.max(150,Math.floor(w*0.9)), height:Math.max(90,Math.floor(Math.min(h*0.55,w*0.45))) }; } };
+  inst.start({facingMode:'environment'}, opcoes, _scannerLido, function(){})
+    .then(function(){ _scanner.iniciando=false; _scannerStatus('Aponte a câmera para o código de barras'); })
+    .catch(function(err){
+      _scanner.iniciando=false; _scanner.inst=null;
+      var m=String((err&&(err.message||err.name))||err||'');
+      var txt = /NotAllowed|Permission|denied/i.test(m) ? 'A câmera está bloqueada. Libere a câmera para este site nas configurações do navegador e tente de novo.'
+        : /NotFound|Devices/i.test(m) ? 'Nenhuma câmera encontrada neste aparelho.'
+        : /NotReadable|Track|in use/i.test(m) ? 'A câmera está em uso por outro aplicativo. Feche-o e tente de novo.'
+        : 'Não consegui abrir a câmera: '+m;
+      _scannerStatus(txt, true);
+    });
+}
+
+function _scannerLido(texto){
+  texto = String(texto||'').trim(); if(!texto) return;
+  var agora = Date.now();
+  // o mesmo código só vale de novo depois de sair da frente da câmera (1,5 s sem ser visto)
+  var repetido = (texto===_scanner.ultimo && agora-_scanner.ultimoT<1500);
+  _scanner.ultimo = texto; _scanner.ultimoT = agora;
+  if(repetido) return;
+  _scannerBip();
+  var res=document.getElementById('scanner-resultado'), lido=document.getElementById('scanner-codigo-lido');
+  if(lido) lido.textContent = texto; if(res) res.style.display='block';
+  var campo = document.getElementById(_scanner.alvo);
+  if(campo){ campo.value = texto; try{ campo.dispatchEvent(new Event('input',{bubbles:true})); }catch(e){} }
+  var cb = _scanner.cb;
+  if(!cb){ setTimeout(fecharScanner, 350); return; }          // campo simples: preenche e fecha
+  // com ação (adicionar na maleta, conferir...): continua lendo o próximo
+  var abertosAntes = Array.prototype.slice.call(document.querySelectorAll('.modal-overlay.open'));
+  try{ cb(); }catch(e){ console.error(e); }
+  _scannerStatus('Lido: '+texto+'. Aponte para o próximo (ou feche a câmera).');
+  setTimeout(function(){   // se a ação abriu outra janela (cadastro rápido, confirmação...), libera a tela
+    var novos = Array.prototype.slice.call(document.querySelectorAll('.modal-overlay.open')).filter(function(m){ return m.id!=='modal-scanner' && abertosAntes.indexOf(m)===-1; });
+    if(novos.length) fecharScanner();
+  }, 300);
+}
+
+function fecharScanner(){
+  var inst = _scanner.inst; _scanner.inst = null; _scanner.iniciando = false;
+  var m = document.getElementById('modal-scanner'); if(m) m.classList.remove('open');
+  if(inst){
+    try{
+      var p = inst.stop();
+      if(p && p.then) p.then(function(){ try{inst.clear();}catch(e){} }).catch(function(){});
+    }catch(e){}
+  }
+  var cont = document.getElementById('scanner-container'); if(cont) setTimeout(function(){ if(!_scanner.inst) cont.innerHTML=''; }, 400);
+}
 
 function carregarTitulo(){}// mantida por compatibilidade — agora aplicarIdentidade() faz o trabalho
 </script>
