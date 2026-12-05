@@ -362,11 +362,12 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
           <input type="text" id="entrada-codigo" class="barcode-input" placeholder="Bipe ou digite o código" style="flex:1;">
           <button onclick="abrirScanner('entrada-codigo')" class="btn-secondary" style="padding:6px 10px;flex-shrink:0;" title="Usar câmera"><i class="fas fa-camera"></i></button>
         </div></div>
-        <div><label style="font-size:12px;font-weight:600;color:var(--gray-600);display:block;margin-bottom:4px;">Descrição</label><input type="text" id="entrada-descricao" placeholder="Ex: COLAR DOURADO" style="text-transform:uppercase;" oninput="this.value=this.value.toUpperCase()"></div>
+        <div><label style="font-size:12px;font-weight:600;color:var(--gray-600);display:block;margin-bottom:4px;">Descrição</label><input type="text" id="entrada-descricao" placeholder="Ex: COLAR DOURADO" style="text-transform:uppercase;" oninput="this.value=this.value.toUpperCase();sugerirCategoriaEntrada()"></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;">
           <div><label style="font-size:12px;font-weight:600;color:var(--gray-600);display:block;margin-bottom:4px;">Tipo</label><select id="entrada-tipo" onchange="onChangeTipoEntrada()"><option value="">Selecione...</option><option value="Semi Joia">Semi Joia</option><option value="Perfume">Perfume</option></select></div>
           <div id="entrada-categoria-container" style="display:none;"><label style="font-size:12px;font-weight:600;color:var(--gray-600);display:block;margin-bottom:4px;">Categoria</label><select id="entrada-categoria"></select></div>
         </div>
+        <div id="entrada-cat-dica" style="display:none;font-size:11px;color:var(--gray-500);margin-top:-.5rem;"></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;">
           <div><label style="font-size:12px;font-weight:600;color:var(--gray-600);display:block;margin-bottom:4px;">Custo (R$)</label><input type="number" id="entrada-custo" step="0.01" placeholder="0.00" onblur="var c=parseFloat(this.value)||0;var v=document.getElementById('entrada-venda');if(c>0)v.value=(c*2).toFixed(2);"></div>
           <div><label style="font-size:12px;font-weight:600;color:var(--gray-600);display:block;margin-bottom:4px;">Venda (R$) <span style="font-size:10px;color:var(--gray-400);font-weight:400;">2× custo</span></label><input type="number" id="entrada-venda" step="0.01" placeholder="0.00"></div>
@@ -1051,11 +1052,12 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
     </div>
     <p style="font-size:12px;color:var(--gray-500);margin-bottom:1rem;">O código <strong id="cr-codigo-label" style="font-family:monospace;color:var(--primary);"></strong> ainda não existe no estoque. Cadastre agora pra já adicionar direto aqui.</p>
     <div style="display:flex;flex-direction:column;gap:.75rem;">
-      <div><label style="font-size:13px;font-weight:500;color:var(--gray-700);display:block;margin-bottom:6px;">Descrição</label><input type="text" id="cr-descricao" placeholder="Ex: BR-00890F" style="text-transform:uppercase;" oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==='Enter')document.getElementById('cr-custo').focus();"></div>
+      <div><label style="font-size:13px;font-weight:500;color:var(--gray-700);display:block;margin-bottom:6px;">Descrição</label><input type="text" id="cr-descricao" placeholder="Ex: BR-00890F" style="text-transform:uppercase;" oninput="this.value=this.value.toUpperCase();sugerirCategoriaCR()" onkeydown="if(event.key==='Enter')document.getElementById('cr-custo').focus();"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;">
         <div><label style="font-size:13px;font-weight:500;color:var(--gray-700);display:block;margin-bottom:6px;">Tipo</label><select id="cr-tipo" onchange="onChangeTipoCadastroRapido()"><option value="Semi Joia">Semi Joia</option><option value="Perfume">Perfume</option></select></div>
         <div><label style="font-size:13px;font-weight:500;color:var(--gray-700);display:block;margin-bottom:6px;">Categoria</label><select id="cr-categoria"></select></div>
       </div>
+      <div id="cr-cat-dica" style="display:none;font-size:11px;color:var(--gray-500);margin-top:-.5rem;"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;">
         <div><label style="font-size:13px;font-weight:500;color:var(--gray-700);display:block;margin-bottom:6px;">Custo (R$)</label><input type="number" id="cr-custo" step="0.01" placeholder="0,00" onblur="var c=parseFloat(this.value)||0;var v=document.getElementById('cr-venda');if(c>0&&!v.value)v.value=(c*2).toFixed(2);" onkeydown="if(event.key==='Enter')document.getElementById('cr-venda').focus();"></div>
         <div><label style="font-size:13px;font-weight:500;color:var(--gray-700);display:block;margin-bottom:6px;">Venda (R$) <span style="font-size:10px;color:var(--gray-400);font-weight:400;">2× custo</span></label><input type="number" id="cr-venda" step="0.01" placeholder="0,00" onkeydown="if(event.key==='Enter')confirmarCadastroRapido();"></div>
@@ -2361,6 +2363,8 @@ function abrirCadastroRapido(codigo, status, revendedor, callback){
   document.getElementById('cr-venda').value = '';
   document.getElementById('cr-tipo').value = 'Semi Joia';
   onChangeTipoCadastroRapido();
+  _sugCR = {manual:false, auto:false};
+  var dicaCR = document.getElementById('cr-cat-dica'); if(dicaCR) dicaCR.style.display = 'none';
   abrirModal('modal-cadastro-rapido');
 }
 
@@ -3301,7 +3305,8 @@ function _ajRender(){
   var custo = _ajItens.reduce(function(s,i){ return s+(parseFloat(i.Custo)||0); },0);
   el.innerHTML = _ajItens.length
     ? '<div style="font-size:12px;font-weight:600;color:var(--gray-500);margin-bottom:4px;">'+_ajItens.length+' item(s) · custo '+fmt(custo)+'</div>'
-      + _ajItens.map(function(i,idx){
+      + _ajItens.map(function(i,idx){ return {i:i,idx:idx}; }).reverse().map(function(o){
+          var i=o.i, idx=o.idx;   // mais recentes no topo
           return '<div style="display:flex;align-items:center;gap:8px;padding:5px 8px;border:1px solid var(--gray-200);border-radius:6px;margin-bottom:4px;font-size:12px;">'
             +'<b>'+i.Codigo+'</b><span style="flex:1;color:var(--gray-500);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+(i.Descricao||'')+'</span>'
             +'<span style="color:var(--gray-600);">'+fmt(parseFloat(i.Custo)||0)+'</span>'
@@ -5899,7 +5904,7 @@ function renderDashTable(){
 // =====================================================
 function onChangeTipoEntrada(){var tipo=document.getElementById('entrada-tipo').value;var container=document.getElementById('entrada-categoria-container');var select=document.getElementById('entrada-categoria');if(tipo&&categorias[tipo]){container.style.display='block';var opts='<option value="">Selecione...</option>';categorias[tipo].forEach(function(c){opts+='<option value="'+c+'">'+c+'</option>';});select.innerHTML=opts;}else{container.style.display='none';}}
 function registrarEntrada(){var codigo=document.getElementById('entrada-codigo').value.trim();var descricao=(document.getElementById('entrada-descricao').value.trim()).toUpperCase();var tipo=document.getElementById('entrada-tipo').value;var categoria=document.getElementById('entrada-categoria').value;var custo=pN(document.getElementById('entrada-custo').value);var venda=pN(document.getElementById('entrada-venda').value);var revendedor=document.getElementById('entrada-revendedor').value;if(!codigo){showToast('Informe o código do produto','warning');document.getElementById('entrada-codigo').focus();return;}var status=revendedor?'Consignado':'Em Estoque';var novoItem={rowId:Date.now(),Codigo:codigo,Descricao:descricao,Tipo:tipo,Categoria:categoria,Custo:custo,Venda:venda,Status:status,Revendedor:revendedor,Foto:'',Data:new Date().toISOString()};inventory.push(novoItem);_marcarItemNovo(novoItem);limparFormEntrada();renderUltimasEntradas();renderDashboard();showToast('Produto registrado!','success');syncDrive({action:'addInventario',localRowId:novoItem.rowId,codigo:codigo,descricao:descricao,tipo:tipo,categoria:categoria,custo:custo,venda:venda,status:status,revendedor:revendedor||'',foto:''});}
-function limparFormEntrada(){['entrada-codigo','entrada-tipo','entrada-categoria','entrada-descricao','entrada-custo','entrada-venda','entrada-revendedor'].forEach(function(id){var e=document.getElementById(id);if(e)e.value='';});var cc=document.getElementById('entrada-categoria-container');if(cc)cc.style.display='none';var ce=document.getElementById('entrada-codigo');if(ce)ce.focus();}
+function limparFormEntrada(){['entrada-codigo','entrada-tipo','entrada-categoria','entrada-descricao','entrada-custo','entrada-venda','entrada-revendedor'].forEach(function(id){var e=document.getElementById(id);if(e)e.value='';});var cc=document.getElementById('entrada-categoria-container');if(cc)cc.style.display='none';_sugEntrada={manual:false,auto:false};var de=document.getElementById('entrada-cat-dica');if(de)de.style.display='none';var ce=document.getElementById('entrada-codigo');if(ce)ce.focus();}
 function renderUltimasEntradas(){var ultimas=inventory.slice().sort(function(a,b){var da=b.Data?new Date(b.Data):0;var db=a.Data?new Date(a.Data):0;return (da||b.rowId||0)-(db||a.rowId||0);}).slice(0,10);var html='';ultimas.forEach(function(item){html+='<div style="background:var(--gray-50);padding:.75rem;border-radius:8px;border:1px solid var(--gray-200);"><div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span style="font-family:monospace;color:#92400e;font-weight:700;">'+item.Codigo+'</span><span class="category-badge">'+(item.Categoria||item.Tipo||'—')+'</span></div><div style="font-size:13px;color:var(--gray-700);">'+(item.Descricao||'—')+'</div><div style="display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:var(--gray-600);"><span>'+fmt(item.Venda)+'</span><span>'+(item.Revendedor||'Estoque')+'</span></div></div>';});var el=document.getElementById('ultimas-entradas');if(el)el.innerHTML=html||'<p style="font-size:13px;color:var(--gray-400);text-align:center;padding:1rem;">Nenhuma entrada registrada</p>';}
 
 // =====================================================
@@ -7512,6 +7517,91 @@ function setDevice(mode){
     }
   }
 }
+
+// =====================================================
+// SUGESTÃO DE CATEGORIA PELO HISTÓRICO (prefixo da descrição: AN, BR, CR...)
+// =====================================================
+var _catHist = {key:'', mapa:{}};
+var _sugEntrada = {manual:false, auto:false};
+var _sugCR = {manual:false, auto:false};
+
+// primeiro bloco de letras da descrição ("AN-00450F22" -> AN; "2428AN-00550F" -> AN)
+function _prefixoDescricao(desc){
+  var m = String(desc||'').toUpperCase().match(/[A-ZÀ-Ý]+/);
+  return m ? m[0] : '';
+}
+function _mapaCategoriaHistorico(){
+  var chave = inventory.length + '|' + Object.keys(categorias).map(function(t){ return (categorias[t]||[]).join(','); }).join('|');
+  if(_catHist.key === chave) return _catHist.mapa;
+  var mapa = {};
+  inventory.forEach(function(i){
+    var p = _prefixoDescricao(i.Descricao), t = i.Tipo, c = i.Categoria;
+    if(p.length < 2 || !t || !c) return;
+    var o = mapa[p] || (mapa[p] = {total:0, c:{}});
+    var k = t + '\u0001' + c;
+    o.total++; o.c[k] = (o.c[k]||0) + 1;
+  });
+  _catHist = {key:chave, mapa:mapa};
+  return mapa;
+}
+// devolve {prefixo, tipo, categoria, qtd, total} ou null (precisa de histórico: >=2 itens e >=70% na mesma categoria)
+function sugerirCategoriaPorDescricao(desc){
+  var p = _prefixoDescricao(desc);
+  if(p.length < 2) return null;
+  var o = _mapaCategoriaHistorico()[p];
+  if(!o || o.total < 2) return null;
+  var melhor = null, qtd = 0;
+  Object.keys(o.c).forEach(function(k){ if(o.c[k] > qtd){ qtd = o.c[k]; melhor = k; } });
+  if(!melhor || qtd / o.total < 0.7) return null;
+  var partes = melhor.split('\u0001');
+  if((categorias[partes[0]]||[]).indexOf(partes[1]) === -1) return null;   // categoria ainda existe no cadastro
+  return {prefixo:p, tipo:partes[0], categoria:partes[1], qtd:qtd, total:o.total};
+}
+function _textoDicaCategoria(s){
+  return 'Sugerido pelo histórico: ' + s.categoria + ' (' + s.qtd + ' de ' + s.total + ' itens "' + s.prefixo + '"). Pode trocar.';
+}
+function sugerirCategoriaEntrada(){
+  if(_sugEntrada.manual) return;
+  var desc = document.getElementById('entrada-descricao'), tipo = document.getElementById('entrada-tipo'),
+      cat = document.getElementById('entrada-categoria'), dica = document.getElementById('entrada-cat-dica');
+  if(!desc || !tipo || !cat) return;
+  var s = sugerirCategoriaPorDescricao(desc.value);
+  if(!s){
+    if(_sugEntrada.auto){ cat.value = ''; tipo.value = ''; onChangeTipoEntrada(); _sugEntrada.auto = false; }
+    if(dica) dica.style.display = 'none';
+    return;
+  }
+  tipo.value = s.tipo; onChangeTipoEntrada(); cat.value = s.categoria;
+  _sugEntrada.auto = true;
+  if(dica){ dica.textContent = _textoDicaCategoria(s); dica.style.display = 'block'; }
+}
+function sugerirCategoriaCR(){
+  if(_sugCR.manual) return;
+  var desc = document.getElementById('cr-descricao'), tipo = document.getElementById('cr-tipo'),
+      cat = document.getElementById('cr-categoria'), dica = document.getElementById('cr-cat-dica');
+  if(!desc || !tipo || !cat) return;
+  var s = sugerirCategoriaPorDescricao(desc.value);
+  if(!s){
+    if(_sugCR.auto){ cat.value = ''; _sugCR.auto = false; }
+    if(dica) dica.style.display = 'none';
+    return;
+  }
+  tipo.value = s.tipo; onChangeTipoCadastroRapido(); cat.value = s.categoria;
+  _sugCR.auto = true;
+  if(dica){ dica.textContent = _textoDicaCategoria(s); dica.style.display = 'block'; }
+}
+// se a Tatá escolher Tipo/Categoria na mão, a sugestão para de mexer
+(function(){
+  [['entrada-tipo','entrada-categoria','_sugEntrada','entrada-cat-dica'],['cr-tipo','cr-categoria','_sugCR','cr-cat-dica']].forEach(function(cfg){
+    [cfg[0],cfg[1]].forEach(function(id){
+      var e = document.getElementById(id);
+      if(e) e.addEventListener('change', function(){
+        if(cfg[2]==='_sugEntrada') _sugEntrada.manual = true; else _sugCR.manual = true;
+        var d = document.getElementById(cfg[3]); if(d) d.style.display = 'none';
+      });
+    });
+  });
+})();
 
 function carregarTitulo(){}// mantida por compatibilidade — agora aplicarIdentidade() faz o trabalho
 </script>
