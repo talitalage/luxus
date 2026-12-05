@@ -971,7 +971,7 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
 <div id="modal-entrega" class="modal-overlay">
   <div class="modal-content" style="max-width:640px;width:95%;max-height:92vh;overflow:hidden;display:flex;flex-direction:column;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-shrink:0;">
-      <h3 style="font-size:1.1rem;font-weight:700;color:var(--gray-800);"><i class="fas fa-hand-holding" style="color:var(--primary);margin-right:8px;"></i>Documento de Entrega</h3>
+      <h3 id="entrega-h3" style="font-size:1.1rem;font-weight:700;color:var(--gray-800);"><i class="fas fa-hand-holding" style="color:var(--primary);margin-right:8px;"></i>Documento de Entrega</h3>
       <div style="display:flex;align-items:center;gap:8px;">
         <span id="entrega-status-badge"></span>
         <button onclick="fecharModal('modal-entrega')" style="background:none;border:none;cursor:pointer;color:var(--gray-400);font-size:1.25rem;"><i class="fas fa-times"></i></button>
@@ -984,7 +984,7 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
           <div id="entrega-doc-subtitulo" style="font-size:11px;color:var(--gray-500);"></div>
         </div>
         <div style="text-align:right;">
-          <div style="font-size:11px;color:var(--gray-500);">Entrega</div>
+          <div id="entrega-doc-data-label" style="font-size:11px;color:var(--gray-500);">Entrega</div>
           <div id="entrega-doc-data" style="font-size:12px;font-weight:600;color:var(--gray-700);"></div>
         </div>
       </div>
@@ -993,7 +993,7 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
         <div id="entrega-doc-rev" style="font-weight:600;color:var(--gray-800);font-size:14px;"></div>
       </div>
       <div id="entrega-doc-itens-wrap" style="margin-bottom:.75rem;">
-        <div style="font-size:11px;font-weight:600;color:var(--gray-500);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px;">Itens entregues</div>
+        <div id="entrega-doc-itens-label" style="font-size:11px;font-weight:600;color:var(--gray-500);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px;">Itens entregues</div>
         <div id="entrega-doc-itens" style="display:flex;flex-direction:column;gap:4px;"></div>
         <div style="display:flex;justify-content:space-between;margin-top:.75rem;padding-top:.5rem;border-top:1px solid var(--gray-200);">
           <span style="font-size:12px;font-weight:600;color:var(--gray-600);">Total de itens</span>
@@ -1004,18 +1004,18 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
             <span style="font-size:12px;color:var(--gray-500);">Soma dos custos</span>
             <span id="entrega-doc-soma-custo" style="font-size:12px;font-weight:600;color:var(--gray-700);"></span>
           </div>
-          <div style="display:flex;justify-content:space-between;">
+          <div id="entrega-row-margem" style="display:flex;justify-content:space-between;">
             <span style="font-size:12px;color:var(--gray-500);">Margem (<span id="entrega-doc-pct"></span>%)</span>
             <span id="entrega-doc-comissao" style="font-size:12px;font-weight:600;color:#f59e0b;"></span>
           </div>
-          <div style="display:flex;justify-content:space-between;padding-top:6px;border-top:1px solid var(--gray-100);margin-top:2px;">
+          <div id="entrega-row-total" style="display:flex;justify-content:space-between;padding-top:6px;border-top:1px solid var(--gray-100);margin-top:2px;">
             <span style="font-size:13px;font-weight:700;color:var(--gray-700);">Total a receber (Custo + Margem)</span>
             <span id="entrega-doc-valor" style="font-size:14px;font-weight:700;color:#10b981;"></span>
           </div>
         </div>
       </div>
       <div style="margin-top:1rem;padding-top:.75rem;border-top:1px dashed var(--gray-300);">
-        <div style="font-size:11px;color:var(--gray-400);margin-bottom:4px;">Assinatura do revendedor — confirmo o recebimento dos itens acima</div>
+        <div id="entrega-ass-legenda" style="font-size:11px;color:var(--gray-400);margin-bottom:4px;">Assinatura do revendedor — confirmo o recebimento dos itens acima</div>
         <img id="entrega-ass-img" style="display:none;max-height:60px;border-bottom:1px solid var(--gray-300);">
         <div id="entrega-ass-vazio" style="height:40px;border-bottom:1px solid var(--gray-800);"></div>
         <div style="display:flex;align-items:baseline;gap:6px;margin-top:4px;flex-wrap:wrap;">
@@ -2305,7 +2305,7 @@ function abrirDocumentoMaleta(){
   var m = maletaAtual;
   // Procura entrega correspondente no histórico
   var doc = historicEntregas.find(function(e){
-    return e.tipo!=='unificacao' && (e.nomeMaleta===m.nome || e.revendedor===m.revendedor);
+    return e.tipo!=='unificacao' && e.tipo!=='ajuste' && (e.nomeMaleta===m.nome || e.revendedor===m.revendedor);
   });
   if(!doc){
     // Monta doc a partir da maleta
@@ -2836,7 +2836,10 @@ function renderMaletasAtivas(){
       +'</div>'
       // Corpo colapsável
       +'<div id="'+collapseId+'" style="display:none;margin-top:.75rem;">'
-      +'<button data-rev="'+encodeURIComponent(nome)+'" onclick="editarMaletaAtivaById(this)" class="btn-secondary" style="width:100%;padding:7px;font-size:12px;color:#2563eb;border-color:#93c5fd;margin-bottom:.75rem;"><i class="fas fa-pen" style="margin-right:6px;"></i>Editar itens</button>'
+      +'<div style="display:flex;gap:6px;margin-bottom:.75rem;">'
+      +'<button data-rev="'+encodeURIComponent(nome)+'" onclick="editarMaletaAtivaById(this)" class="btn-secondary" style="flex:1;padding:7px;font-size:12px;color:#2563eb;border-color:#93c5fd;"><i class="fas fa-pen" style="margin-right:6px;"></i>Editar itens</button>'
+      +'<button data-rev="'+encodeURIComponent(nome)+'" onclick="abrirAjusteMaleta(decodeURIComponent(this.getAttribute(\'data-rev\')))" class="btn-secondary" style="flex:1;padding:7px;font-size:12px;color:#b45309;border-color:#fcd34d;"><i class="fas fa-sliders-h" style="margin-right:6px;"></i>Ajustar maleta</button>'
+      +'</div>'
       +maletasHtml
       +linkBtn
       +'</div>'
@@ -3264,6 +3267,141 @@ function confirmarSepararComplemento(){
   showToast('"'+comp.nome+'" criado com '+n+' item(s)','success');
 }
 
+// =====================================================
+// AJUSTE DE MALETA — a revendedora devolve itens (ou você leva de volta) sem fazer fechamento.
+// Os itens voltam para "Em Estoque", saem da contagem da maleta e é gerado um documento de ajuste (assinatura + PDF).
+// =====================================================
+var _ajRev = '', _ajItens = [];
+
+function abrirAjusteMaleta(nomeRev){
+  _ajRev = nomeRev; _ajItens = [];
+  var modal = document.getElementById('modal-ajuste-maleta');
+  if(!modal){ modal = document.createElement('div'); modal.id='modal-ajuste-maleta'; modal.className='modal-overlay'; document.body.appendChild(modal); }
+  var h = new Date(); var iso = h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0')+'-'+String(h.getDate()).padStart(2,'0');
+  modal.innerHTML = '<div class="modal-content" style="max-width:460px;width:95%;">'
+    +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem;">'
+    +'<h3 style="font-size:1rem;font-weight:700;color:var(--gray-800);"><i class="fas fa-sliders-h" style="color:#b45309;margin-right:8px;"></i>Ajuste de maleta</h3>'
+    +'<button onclick="fecharModal(\'modal-ajuste-maleta\')" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--gray-400);">×</button></div>'
+    +'<p style="font-size:12px;color:var(--gray-600);margin-bottom:.75rem;">Bipe ou digite os códigos dos itens de <b>'+nomeRev+'</b> que você levou de volta. Eles voltam para o <b>estoque</b> e saem da contagem da maleta. Não é um fechamento.</p>'
+    +'<input type="text" id="aj-codigo" placeholder="Código do item + Enter" onkeydown="if(event.key===\'Enter\'){event.preventDefault();_ajAdicionar();}" style="font-size:14px;margin-bottom:.5rem;">'
+    +'<div id="aj-lista" style="max-height:240px;overflow-y:auto;margin-bottom:.75rem;"></div>'
+    +'<label style="font-size:12px;font-weight:500;color:var(--gray-600);display:block;margin-bottom:4px;">Data do ajuste</label>'
+    +'<input type="date" id="aj-data" value="'+iso+'" style="font-size:14px;margin-bottom:1rem;">'
+    +'<div style="display:flex;gap:.75rem;">'
+    +'<button onclick="fecharModal(\'modal-ajuste-maleta\')" class="btn-secondary" style="flex:1;">Cancelar</button>'
+    +'<button onclick="gerarDocumentoAjuste()" class="btn-primary" style="flex:1;"><i class="fas fa-file-signature" style="margin-right:6px;"></i>Gerar documento</button>'
+    +'</div></div>';
+  _ajRender();
+  abrirModal('modal-ajuste-maleta');
+  setTimeout(function(){ var i=document.getElementById('aj-codigo'); if(i) i.focus(); },200);
+}
+
+function _ajRender(){
+  var el = document.getElementById('aj-lista'); if(!el) return;
+  var custo = _ajItens.reduce(function(s,i){ return s+(parseFloat(i.Custo)||0); },0);
+  el.innerHTML = _ajItens.length
+    ? '<div style="font-size:12px;font-weight:600;color:var(--gray-500);margin-bottom:4px;">'+_ajItens.length+' item(s) · custo '+fmt(custo)+'</div>'
+      + _ajItens.map(function(i,idx){
+          return '<div style="display:flex;align-items:center;gap:8px;padding:5px 8px;border:1px solid var(--gray-200);border-radius:6px;margin-bottom:4px;font-size:12px;">'
+            +'<b>'+i.Codigo+'</b><span style="flex:1;color:var(--gray-500);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+(i.Descricao||'')+'</span>'
+            +'<span style="color:var(--gray-600);">'+fmt(parseFloat(i.Custo)||0)+'</span>'
+            +'<button onclick="_ajRemover('+idx+')" style="background:none;border:none;color:#dc2626;cursor:pointer;"><i class="fas fa-times"></i></button></div>';
+        }).join('')
+    : '<div style="font-size:12px;color:var(--gray-400);text-align:center;padding:10px 0;">Nenhum item ainda.</div>';
+}
+function _ajRemover(idx){ _ajItens.splice(idx,1); _ajRender(); }
+
+function _ajAdicionar(){
+  var inp = document.getElementById('aj-codigo'); if(!inp) return;
+  var cod = (inp.value||'').trim(); inp.value=''; inp.focus();
+  if(!cod) return;
+  var alvo = _normCodigoItem(cod);
+  var usados = {}; _ajItens.forEach(function(i){ usados[String(i.rowId)]=true; });
+  var item = inventory.find(function(i){ return _normCodigoItem(i.Codigo)===alvo && i.Revendedor===_ajRev && i.Status==='Consignado' && !usados[String(i.rowId)]; });
+  if(!item){
+    var qualquer = inventory.filter(function(i){ return _normCodigoItem(i.Codigo)===alvo; });
+    var jaNaLista = _ajItens.some(function(i){ return _normCodigoItem(i.Codigo)===alvo; });
+    var msg = !qualquer.length ? 'Código '+cod+' não encontrado'
+      : jaNaLista ? 'Não há mais unidades do item '+cod+' consignadas com '+_ajRev+' (já está(ão) na lista)'
+      : 'O item '+cod+' não está consignado com '+_ajRev+' (está: '+qualquer[0].Status+(qualquer[0].Revendedor?' · '+qualquer[0].Revendedor:'')+')';
+    showToast(msg,'warning');
+    return;
+  }
+  _ajItens.push(item); _ajRender();
+}
+
+function gerarDocumentoAjuste(){
+  if(!_ajItens.length){ showToast('Adicione ao menos um item','warning'); return; }
+  var dv = (document.getElementById('aj-data').value||'').split('-');
+  var quando = dv.length===3 ? new Date(Number(dv[0]),Number(dv[1])-1,Number(dv[2]),new Date().getHours(),new Date().getMinutes(),0).toISOString() : new Date().toISOString();
+  var rev = revendedores.find(function(r){ return r.Nome===_ajRev; });
+  var itens = JSON.parse(JSON.stringify(_ajItens));
+  var doc = { id:Date.now(), tipo:'ajuste', ajuste:true, data:quando, revendedor:_ajRev, revendedorId:(rev&&rev.rowId)||'',
+    nomeMaleta:'Ajuste de maleta', itens:itens, totalItens:itens.length,
+    valorCusto:itens.reduce(function(s,i){return s+(parseFloat(i.Custo)||0);},0),
+    valorTotal:itens.reduce(function(s,i){return s+(parseFloat(i.Venda)||0);},0),
+    confirmada:false, assinado:false, reciboUrl:'' };
+  historicEntregas.unshift(doc);
+  syncDrive({action:'addEntrega', entrega:doc});
+  atualizarCache();
+  _ajItens = [];
+  fecharModal('modal-ajuste-maleta');
+  _entregaDoc = doc;
+  abrirModalEntrega(doc);
+}
+
+// grava a versão atual do documento de ajuste na planilha (apaga a antiga e inclui a nova, em ordem, pela fila de envio)
+function _persistirAjuste(doc){
+  if(!doc) return;
+  syncDrive({action:'delEntrega', id:String(doc.id)});
+  syncDrive({action:'addEntrega', entrega:doc});
+  atualizarCache();
+}
+
+function confirmarAjusteMaleta(){
+  var doc = _entregaDoc; if(!doc || !doc.ajuste || doc.confirmada) return;
+  if(!doc.itens || !doc.itens.length){ showToast('Este documento não tem itens.','warning'); return; }
+  confirmarAcao('Confirmar o ajuste de '+doc.revendedor+'?\n'+doc.itens.length+' item(s) voltam para o estoque e saem da maleta.', function(){
+    var batch = [], ids = {};
+    doc.itens.forEach(function(it){
+      var idx = inventory.findIndex(function(i){ return String(i.rowId)===String(it.rowId); });
+      if(idx!==-1){ inventory[idx].Status='Em Estoque'; inventory[idx].Revendedor=''; inventory[idx].DataVenda=''; }
+      batch.push({rowId:it.rowId,status:'Em Estoque',revendedor:'',dataVenda:''});
+      ids[String(it.rowId)] = true;
+    });
+    // desconta da(s) maleta(s) da revendedora: primeiro onde o item está na lista; o restante da maior maleta aberta
+    var abertas = maletas.filter(function(m){ return m.revendedor===doc.revendedor && m.entregue && !m.fechada; });
+    var porMaleta = {}, semLista = 0;
+    doc.itens.forEach(function(it){
+      var m = abertas.find(function(x){ return (x.itens||[]).some(function(i){ return String(i.rowId)===String(it.rowId); }); });
+      if(m){ (porMaleta[m.id] = porMaleta[m.id] || {m:m, cods:[]}).cods.push(it.Codigo); } else semLista++;
+    });
+    if(semLista && abertas.length){
+      var maior = abertas.slice().sort(function(a,b){
+        return ((parseInt(b._qtdItens)||0)-(parseInt(a._qtdItens)||0)) || ((a.complemento?1:0)-(b.complemento?1:0));
+      })[0];
+      var codsRestantes = doc.itens.filter(function(it){ return !abertas.some(function(x){ return (x.itens||[]).some(function(i){ return String(i.rowId)===String(it.rowId); }); }); }).map(function(it){return it.Codigo;});
+      (porMaleta[maior.id] = porMaleta[maior.id] || {m:maior, cods:[]}).cods = (porMaleta[maior.id].cods).concat(codsRestantes);
+    }
+    Object.keys(porMaleta).forEach(function(k){
+      var e = porMaleta[k], m = e.m, n = e.cods.length;
+      var base = Math.max(parseInt(m._qtdItens)||0, (m.itens||[]).length);
+      if(m.itens) m.itens = m.itens.filter(function(i){ return !ids[String(i.rowId)]; });
+      m._qtdItens = Math.max(0, base - n);
+      addLogMaleta(m, 'Ajuste: '+n+' item(s) devolvido(s) ao estoque ('+e.cods.join(', ')+')');
+    });
+    doc.confirmada = true;
+    var idx = historicEntregas.findIndex(function(e){ return e.id===doc.id; });
+    if(idx!==-1) historicEntregas[idx].confirmada = true;
+    _persistirAjuste(idx!==-1 ? historicEntregas[idx] : doc);
+    _syncInventarioEmLotes(batch,40,700);
+    salvarMaletas();
+    fecharModal('modal-entrega');
+    renderDashboard(); renderMaletasAtivas(); renderListaMaletas();
+    showToast('Ajuste confirmado — '+doc.itens.length+' item(s) voltaram ao estoque','success');
+  });
+}
+
 function copiarLinkRevendedor(link){
   navigator.clipboard.writeText(link).then(function(){
     showToast('Link copiado!','success');
@@ -3297,7 +3435,7 @@ function excluirMaletaAtiva(nomeRev){
   });
   _syncInventarioEmLotes(batchItems,40,700);
   // Remove entrega correspondente
-  historicEntregas = historicEntregas.filter(function(e){ return e.revendedor!==nomeRev; });
+  historicEntregas = historicEntregas.filter(function(e){ return e.revendedor!==nomeRev || e.tipo==='ajuste'; });
   renderMaletasAtivas();
   renderDashboard();
   showToast('Maleta de '+nomeRev+' excluída — '+itens.length+' item(s) devolvidos','success');
@@ -3334,7 +3472,7 @@ function _salvarNomeMaletaAtivaModal(id){
 
 function editarMaletaAtiva(nomeRev){
   // Verifica se tem documento assinado
-  var entrega = historicEntregas.find(function(e){ return e.revendedor===nomeRev && e.reciboUrl; });
+  var entrega = historicEntregas.find(function(e){ return e.revendedor===nomeRev && e.reciboUrl && e.tipo!=='ajuste'; });
   var maletaRef = maletas.find(function(m){ return m.revendedor===nomeRev && m.reciboUrl; });
   if(entrega || maletaRef){
     verificarSegurancaEdicao(function(){ _abrirEditarMaletaAtiva(nomeRev); });
@@ -3478,7 +3616,17 @@ function selecionarItemDuplicado(itens, callback) {
   if (itens.length > 0) callback(itens[0]);
 }
 
+function _modoAjusteEntrega(doc){
+  var aj = !!(doc && doc.ajuste);
+  var t=document.getElementById('entrega-h3'); if(t) t.innerHTML='<i class="fas '+(aj?'fa-sliders-h':'fa-hand-holding')+'" style="color:var(--primary);margin-right:8px;"></i>'+(aj?'Documento de Ajuste':'Documento de Entrega');
+  var a=document.getElementById('entrega-doc-data-label'); if(a) a.textContent = aj?'Ajuste':'Entrega';
+  var b=document.getElementById('entrega-doc-itens-label'); if(b) b.textContent = aj?'Itens devolvidos ao estoque':'Itens entregues';
+  var c=document.getElementById('entrega-row-margem'); if(c) c.style.display = aj?'none':'flex';
+  var d=document.getElementById('entrega-row-total'); if(d) d.style.display = aj?'none':'flex';
+  var e=document.getElementById('entrega-ass-legenda'); if(e) e.textContent = aj?'Assinatura do revendedor — confirmo a devolução dos itens acima':'Assinatura do revendedor — confirmo o recebimento dos itens acima';
+}
 function abrirModalEntrega(doc) {
+  _modoAjusteEntrega(doc);
   document.getElementById('entrega-doc-titulo').textContent = localStorage.getItem('luxus_titulo') || 'LUXUS';
   document.getElementById('entrega-doc-subtitulo').textContent = localStorage.getItem('luxus_subtitulo') || 'JOIAS & PERFUMES';
   document.getElementById('entrega-doc-data').textContent = new Date(doc.data).toLocaleDateString('pt-BR', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -3522,7 +3670,7 @@ function abrirModalEntrega(doc) {
     var badge = document.getElementById('entrega-status-badge');
     if (badge) {
       badge.innerHTML = doc.confirmada
-        ? '<span style="background:#f0fdf4;color:#15803d;border:1px solid #86efac;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:600;"><i class="fas fa-check-circle" style="margin-right:4px;"></i>Entregue</span>'
+        ? '<span style="background:#f0fdf4;color:#15803d;border:1px solid #86efac;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:600;"><i class="fas fa-check-circle" style="margin-right:4px;"></i>'+(doc.ajuste?'Ajuste confirmado':'Entregue')+'</span>'
         : (doc.reciboUrl
           ? '<span style="background:#eff6ff;color:#1e40af;border:1px solid #93c5fd;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:600;"><i class="fas fa-file-pdf" style="margin-right:4px;"></i>Assinado</span>'
           : '<span style="background:#fef9c3;color:#854d0e;border:1px solid #fde047;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:600;"><i class="fas fa-clock" style="margin-right:4px;"></i>Pendente</span>');
@@ -3571,6 +3719,10 @@ function abrirModalEntrega(doc) {
         btnConf.innerHTML='<i class="fas fa-check" style="margin-right:6px;"></i>Confirmar entrega';
         btnConf.disabled=false; btnConf.style.background=''; btnConf.style.cursor='pointer';
         btnConf.onclick=confirmarEntregaMaleta;
+      }
+      if(doc.ajuste){
+        if(doc.confirmada){ btnConf.innerHTML='<i class="fas fa-check-circle" style="margin-right:6px;"></i>Ajuste confirmado'; }
+        else { btnConf.innerHTML='<i class="fas fa-check" style="margin-right:6px;"></i>Confirmar ajuste'; btnConf.onclick=confirmarAjusteMaleta; }
       }
     }
   }, 150);
@@ -3664,7 +3816,8 @@ function refazerAssinaturaEntrega(){
       || (maletaAtual && maletas.find(function(m){ return m.id===maletaAtual.id; }))
       || maletas.find(function(m){ return m.nome===doc.nomeMaleta; })
       || maletas.find(function(m){ return doc.revendedor && m.revendedor===doc.revendedor; });
-    if(mal){ mal.reciboUrl=''; salvarMaletas(); }
+    if(mal && !doc.ajuste){ mal.reciboUrl=''; salvarMaletas(); }
+    if(doc.ajuste){ _persistirAjuste(idx!==-1?historicEntregas[idx]:doc); }
     limparAssEntrega();
     _entregaAss = null;
     renderMaletasAtivas(); renderListaMaletas(); renderUltimasEntregas();
@@ -3716,7 +3869,7 @@ function baixarEntrega(){
   ctx.fillStyle='#f8fafc'; ctx.fillRect(0,0,W,H);
   ctx.fillStyle='#1e40af'; ctx.fillRect(0,0,W,48);
   ctx.fillStyle='#fff'; ctx.font='bold 15px sans-serif'; ctx.fillText(localStorage.getItem('luxus_titulo')||'LUXUS',16,30);
-  ctx.font='11px sans-serif'; ctx.fillStyle='rgba(255,255,255,.7)'; ctx.fillText('Documento de Entrega',16,44);
+  ctx.font='11px sans-serif'; ctx.fillStyle='rgba(255,255,255,.7)'; ctx.fillText(doc.ajuste?'Documento de Ajuste':'Documento de Entrega',16,44);
   ctx.textAlign='right'; ctx.fillStyle='rgba(255,255,255,.8)';
   var dataDoc = new Date(doc.data);
   var dataStr = dataDoc.toLocaleDateString('pt-BR')+' '+dataDoc.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
@@ -3725,7 +3878,7 @@ function baixarEntrega(){
   var y=70;
   ctx.fillStyle='#64748b'; ctx.font='11px sans-serif'; ctx.fillText('Revendedor',16,y);
   ctx.fillStyle='#1f2937'; ctx.font='bold 14px sans-serif'; ctx.fillText(doc.revendedor,16,y+16); y+=40;
-  ctx.fillStyle='#64748b'; ctx.font='bold 10px sans-serif'; ctx.fillText('ITENS ENTREGUES',16,y); y+=14;
+  ctx.fillStyle='#64748b'; ctx.font='bold 10px sans-serif'; ctx.fillText(doc.ajuste?'ITENS DEVOLVIDOS AO ESTOQUE':'ITENS ENTREGUES',16,y); y+=14;
 
   // Renderiza por categoria
   ordemCats.forEach(function(cat){
@@ -3765,17 +3918,19 @@ function baixarEntrega(){
   ctx.textAlign='right'; ctx.fillStyle='#10b981'; ctx.textAlign='left'; y+=24;
   // Resumo financeiro
   ctx.fillStyle='#fff'; ctx.strokeStyle='#e2e8f0'; ctx.lineWidth=1;
-  roundRect(ctx,16,y,W-32,96,6); ctx.fill(); ctx.stroke();
+  roundRect(ctx,16,y,W-32,(doc.ajuste?30:96),6); ctx.fill(); ctx.stroke();
   ctx.fillStyle='#64748b'; ctx.font='12px sans-serif'; ctx.fillText('Soma dos custos',24,y+18);
   ctx.textAlign='right'; ctx.fillStyle='#334155'; ctx.font='bold 12px sans-serif'; ctx.fillText(fmt(doc.totalCusto||0),W-24,y+18);
+  if(!doc.ajuste){
   ctx.textAlign='left'; ctx.fillStyle='#64748b'; ctx.font='12px sans-serif'; ctx.fillText('Margem ('+(doc.percentual||70)+'%)',24,y+36);
   ctx.textAlign='right'; ctx.fillStyle='#f59e0b'; ctx.font='bold 12px sans-serif'; ctx.fillText(fmt(doc.comissao||0),W-24,y+36);
   ctx.fillStyle='#e2e8f0'; ctx.fillRect(24,y+44,W-48,1);
   ctx.textAlign='left'; ctx.fillStyle='#1f2937'; ctx.font='bold 13px sans-serif'; ctx.fillText('Total a receber (Custo + Margem)',24,y+60);
   ctx.textAlign='right'; ctx.fillStyle='#10b981'; ctx.font='bold 14px sans-serif'; ctx.fillText(fmt(doc.totalAcertar||0),W-24,y+60);
-  ctx.textAlign='left'; y+=80;
+  }
+  ctx.textAlign='left'; y+=(doc.ajuste?44:80);
   ctx.strokeStyle='#cbd5e1'; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(16,y); ctx.lineTo(W-16,y); ctx.stroke(); ctx.setLineDash([]); y+=10;
-  ctx.fillStyle='#94a3b8'; ctx.font='10px sans-serif'; ctx.fillText('Assinatura do revendedor — confirmo o recebimento',16,y+12); y+=26;
+  ctx.fillStyle='#94a3b8'; ctx.font='10px sans-serif'; ctx.fillText(doc.ajuste?'Assinatura do revendedor — confirmo a devolução dos itens acima':'Assinatura do revendedor — confirmo o recebimento',16,y+12); y+=26;
   var revDocCpf=revendedores.find(function(r){return r.Nome===doc.revendedor;});
   var legendaAss=doc.revendedor+(revDocCpf&&revDocCpf.CPF?'  ·  CPF: '+revDocCpf.CPF:'');
   if (_entregaAss) {
@@ -3813,7 +3968,7 @@ function finalDownloadEntrega(c,doc) {
       var fmtPdf = [c.width/1.5, c.height/1.5];
       var pdf = new jsPDF({ orientation: fmtPdf[0]>fmtPdf[1]?'landscape':'portrait', unit:'px', format: fmtPdf });
       pdf.addImage(dataUrl,'JPEG',0,0,fmtPdf[0],fmtPdf[1]);
-      var nome = 'entrega_'+doc.revendedor.replace(/\s+/g,'_')+'_'+new Date(doc.data).toLocaleDateString('pt-BR').replace(/\//g,'')+'.pdf';
+      var nome = (doc.ajuste?'ajuste_':'entrega_')+doc.revendedor.replace(/\s+/g,'_')+'_'+new Date(doc.data).toLocaleDateString('pt-BR').replace(/\//g,'')+'.pdf';
       pdf.save(nome);
       showToast('PDF baixado!','success');
     } catch(e){
@@ -3826,7 +3981,7 @@ function finalDownloadEntrega(c,doc) {
     }
     return;
   }
-  var nome=nomeArquivo('entrega',doc.data,doc.revendedor);
+  var nome=nomeArquivo(doc.ajuste?'ajuste':'entrega',doc.data,doc.revendedor);
   try {
     var jsPDF = window.jspdf ? window.jspdf.jsPDF : window.jsPDF;
     // Mesmo ajuste: orientação dinâmica pra não deixar o jsPDF trocar width/height e cortar a imagem.
@@ -3894,8 +4049,9 @@ function finalDownloadEntrega(c,doc) {
                   atualizarProgresso(idx,'ok');
                   var idx2=historicEntregas.findIndex(function(e){return e.id===doc.id;});
                   if(idx2!==-1){historicEntregas[idx2].reciboUrl=res.url;historicEntregas[idx2].assinado=true;}
-                  var mal=maletas.find(function(m){return m.revendedor===doc.revendedor;});
+                  var mal=doc.ajuste ? null : maletas.find(function(m){return m.revendedor===doc.revendedor;});
                   if(mal){mal.reciboUrl=res.url;salvarMaletas();}
+                  if(doc.ajuste){ doc.reciboUrl=res.url; doc.assinado=true; _persistirAjuste(idx2!==-1?historicEntregas[idx2]:doc); }
                   mostrarLinkRecibo(res.url,doc.revendedor);
                   renderUltimasEntregas();renderMaletasAtivas();
                   showToast('✅ PDF salvo no Drive!','success');
@@ -3925,7 +4081,7 @@ function finalDownloadEntrega(c,doc) {
 function compartilharEntregaWhatsApp() {
   var doc=_entregaDoc; if(!doc) return;
   var reciboUrl = doc.reciboUrl;
-  if(!reciboUrl){
+  if(!reciboUrl && !doc.ajuste){
     var mal=maletas.find(function(m){return m.revendedor===doc.revendedor;});
     if(mal) reciboUrl=mal.reciboUrl;
   }
@@ -3937,7 +4093,7 @@ function compartilharEntregaWhatsApp() {
   var numero=_waNumero(rev);
   var primeiroNome=doc.revendedor.split(' ')[0];
   var msg='Olá '+primeiroNome+'! 👋\n\n'
-    +'Segue o documento de entrega da sua maleta LUXUS:\n\n'
+    +(doc.ajuste?'Segue o documento de ajuste da sua maleta LUXUS:\n\n':'Segue o documento de entrega da sua maleta LUXUS:\n\n')
     +reciboUrl+'\n\n'
     +'_'+new Date(doc.data).toLocaleDateString('pt-BR')+' · '+doc.itens.length+' itens_';
   window.open('https://wa.me/'+numero+'?text='+encodeURIComponent(msg),'_blank');
@@ -3956,7 +4112,7 @@ function renderUltimasEntregas() {
         ?'<button onclick="atrelarRevendedor('+e.id+')" class="btn-primary" style="padding:4px 10px;font-size:12px;white-space:nowrap;"><i class="fas fa-link" style="margin-right:4px;"></i>Atrelar</button>'
         :'<button onclick="reabrirEntrega('+e.id+')" class="btn-secondary" style="padding:4px 10px;font-size:12px;"><i class="fas fa-eye" style="margin-right:4px;"></i>Ver</button>'
       )
-      +'<button onclick="editarEntrega('+e.id+')" class="btn-secondary" style="padding:4px 8px;font-size:12px;" title="Editar"><i class="fas fa-pen"></i></button>'
+      +(e.tipo==='ajuste'?'':'<button onclick="editarEntrega('+e.id+')" class="btn-secondary" style="padding:4px 8px;font-size:12px;" title="Editar"><i class="fas fa-pen"></i></button>')
       +'</div>';
   }).join('');
 }
@@ -7062,6 +7218,9 @@ function abrirDocumentos(nomeRev){
       if(u.recibo) docs.push({nome:u.nome+' (unificado em '+m.nome+')', reciboUrl:u.recibo, dataEntrega:u.dataEntrega||u.dataCriacao, complemento:true});
     });
   });
+  (historicEntregas||[]).filter(function(e){ return e && e.tipo==='ajuste' && e.revendedor===nomeRev && e.reciboUrl; }).forEach(function(e){
+    docs.push({nome:'Ajuste de maleta ('+(e.totalItens||0)+' item(s))', reciboUrl:e.reciboUrl, dataEntrega:e.data, ajuste:true});
+  });
   docs.sort(function(a,b){
     return new Date(a.dataEntrega||a.dataCriacao||0) - new Date(b.dataEntrega||b.dataCriacao||0);
   });
@@ -7096,10 +7255,10 @@ function abrirDocumentos(nomeRev){
     var dataStr = d.getDate().toString().padStart(2,'0')+'/'
       +(d.getMonth()+1).toString().padStart(2,'0')+'/'+d.getFullYear()
       +' '+d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0');
-    var isComp = m.complemento || m.nome.toLowerCase().indexOf('complemento') !== -1;
+    var isComp = !m.ajuste && (m.complemento || m.nome.toLowerCase().indexOf('complemento') !== -1);
     var cor = isComp ? '#f59e0b' : '#10b981';
     var icon = isComp ? 'fa-plus-circle' : 'fa-file-pdf';
-    var label = isComp ? 'Complemento' : 'Entrega principal';
+    var label = m.ajuste ? 'Ajuste' : (isComp ? 'Complemento' : 'Entrega principal');
     var url = encodeURIComponent(m.reciboUrl||'');
     return '<div data-url="'+url+'" onclick="abrirReciboDoc(this)" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--gray-200);border-radius:10px;margin-bottom:8px;cursor:pointer;">'
       +'<div style="width:38px;height:38px;border-radius:10px;background:'+cor+'22;display:flex;align-items:center;justify-content:center;flex-shrink:0;">'
