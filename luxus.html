@@ -710,7 +710,7 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
 </div>
 
 <!-- MODAL DESTINO DEVOLVIDOS -->
-<div id="modal-destino-devolvidos" class="modal-overlay" style="display:none;justify-content:center;align-items:center;">
+<div id="modal-destino-devolvidos" class="modal-overlay" style="align-items:center;">
   <div class="modal-box" style="max-width:380px;text-align:center;">
     <div style="font-size:2rem;margin-bottom:.75rem;">📦</div>
     <h3 style="font-size:16px;font-weight:700;color:var(--gray-800);margin-bottom:.5rem;">Destino dos itens devolvidos</h3>
@@ -6729,7 +6729,18 @@ function baixarRecibo(){
 function gerarReciboCanvas(callback){
   var reg=_reciboFechamento;
   if(!reg)return;
-  var W=640,H=520;
+  var W=640;
+  // A altura acompanha a quantidade de itens vendidos: calcula antes onde cada código cai (e onde a lista termina),
+  // pra a assinatura nunca ficar por cima dos itens (fechamentos grandes têm dezenas de códigos).
+  var _m=document.createElement('canvas').getContext('2d'); _m.font='10px sans-serif';
+  var _pos=[], _ix=16, _iy=300;
+  (reg.itensVendidos||[]).forEach(function(item){
+    var tw=_m.measureText(item.Codigo).width+16;
+    if(_ix+tw>W-16){_ix=16;_iy+=22;}
+    _pos.push({x:_ix,y:_iy,w:tw}); _ix+=tw+6;
+  });
+  var _fimItens=_pos.length?_iy+18:300;
+  var H=Math.max(520,_fimItens+124);
   var c=document.createElement('canvas');
   c.width=W;c.height=H;
   var ctx=c.getContext('2d');
@@ -6756,7 +6767,7 @@ function gerarReciboCanvas(callback){
     var x=16+i*200,y=106,cw=190,ch=50;
     ctx.fillStyle='#fff';ctx.strokeStyle='#e2e8f0';ctx.lineWidth=1;
     roundRect(ctx,x,y,cw,ch,6);ctx.fill();ctx.stroke();
-    ctx.fillStyle='#94a3b8';ctx.font='10px sans-serif';ctx.fillText(cd[0],x+cw/2,y+16,cw-8);
+    ctx.fillStyle='#94a3b8';ctx.font='10px sans-serif';ctx.textAlign='center';ctx.fillText(cd[0],x+cw/2,y+16,cw-8);
     ctx.fillStyle=cd[2];ctx.font='bold 22px sans-serif';ctx.textAlign='center';ctx.fillText(cd[1],x+cw/2,y+38);ctx.textAlign='left';
   });
 
@@ -6775,14 +6786,11 @@ function gerarReciboCanvas(callback){
 
   // itens vendidos
   ctx.fillStyle='#64748b';ctx.font='bold 10px sans-serif';ctx.fillText('ITENS VENDIDOS',16,292);
-  var ix=16,iy=300;
-  (reg.itensVendidos||[]).forEach(function(item){
-    var tw=ctx.measureText(item.Codigo).width+16;
-    if(ix+tw>W-16){ix=16;iy+=22;}
+  (reg.itensVendidos||[]).forEach(function(item,k){
+    var P=_pos[k];
     ctx.fillStyle='#f1f5f9';ctx.strokeStyle='#e2e8f0';ctx.lineWidth=1;
-    roundRect(ctx,ix,iy,tw,18,4);ctx.fill();ctx.stroke();
-    ctx.fillStyle='#334155';ctx.font='10px sans-serif';ctx.fillText(item.Codigo,ix+8,iy+13);
-    ix+=tw+6;
+    roundRect(ctx,P.x,P.y,P.w,18,4);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#334155';ctx.font='10px sans-serif';ctx.fillText(item.Codigo,P.x+8,P.y+13);
   });
 
   // assinatura
@@ -7043,7 +7051,7 @@ function _abrirModalDestinoDevolvidos(n, nome){
   if(txt) txt.textContent = n+' item(s) não foram vendidos. O que fazer com eles?';
   var bt = document.getElementById('btn-destino-revendedora');
   if(bt) bt.textContent = nome ? 'Continuar com '+String(nome).split(' ')[0] : 'Continuar com a revendedora';
-  if(el){ el.style.display='flex'; }
+  if(el){ el.style.display=''; el.classList.add('open'); }
 }
 
 function _confirmarDestinoDevolvidos(opcao){
