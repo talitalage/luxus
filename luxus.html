@@ -849,7 +849,7 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
           <label style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;margin-top:4px;"><span style="font-size:13px;color:var(--gray-700);">Mostrar valor de venda</span><div class="toggle-switch"><input type="checkbox" id="cfg-capital-venda" onchange="salvarCfgCards()"><span class="toggle-slider"></span></div></label>
         </div>
         <div style="height:1px;background:var(--gray-200);margin:12px 0;"></div>
-        <button onclick="salvarCfgCards()" class="btn-primary" style="width:100%;"><i class="fas fa-save" style="margin-right:6px;"></i>Aplicar ao Dashboard</button>
+        <button onclick="salvarCfgCards(true)" class="btn-primary" style="width:100%;"><i class="fas fa-save" style="margin-right:6px;"></i>Aplicar ao Dashboard</button>
       </div>
     </div>
     <!-- COL 3 -->
@@ -1508,7 +1508,7 @@ function showToast(msg,type){
 // =====================================================
 document.addEventListener('DOMContentLoaded', function() {
   // Preferências de UI (por dispositivo — ok ficar no localStorage)
-  var lcfg=localStorage.getItem('luxus_cfg_cards');   if(lcfg)try{cfgCards=JSON.parse(lcfg);}catch(e){}
+  var lcfg=localStorage.getItem('luxus_cfg_cards');   if(lcfg)try{cfgCards=_normalizarCfgCards(JSON.parse(lcfg));}catch(e){}
   var ldcv=localStorage.getItem('luxus_dash_cards');  if(ldcv)try{dashCardsVisiveis=JSON.parse(ldcv);}catch(e){}
   var lcol=localStorage.getItem('luxus_colunas');     if(lcol)try{colunasConfig=JSON.parse(lcol);}catch(e){}
   var ldev=localStorage.getItem('luxus_device')||'desktop'; setDevice(ldev);
@@ -5843,32 +5843,74 @@ function renderProjecao(){
 }
 
 
-function salvarCfgCards(){
+// Configuração dos cards do Dashboard (Configurações > Cards). Fica em cfgCards (formato aninhado) e em localStorage.
+function _cfgCardsPadrao(){
+  return {'total':{'tipo':'all','status':'all'},'vendas':{'periodo':'30','revendedor':'','tipo':'all','lucro':false},'consignado':{'revendedor':'','tipo':'all','custo':false,'escopo':'consignado'},'capital':{'tipo':'all','venda':false}};
+}
+// Aceita o formato aninhado e também o antigo (chaves = ids dos campos), que versões anteriores gravavam e quebrava o Dashboard ao recarregar.
+function _normalizarCfgCards(o){
+  var d=_cfgCardsPadrao();
+  if(!o||typeof o!=='object') return d;
+  if(o.total||o.vendas||o.consignado||o.capital){
+    ['total','vendas','consignado','capital'].forEach(function(k){
+      if(o[k]&&typeof o[k]==='object') Object.keys(o[k]).forEach(function(x){ d[k][x]=o[k][x]; });
+    });
+    return d;
+  }
+  if('cfg-total-tipo' in o){
+    d.total.tipo=o['cfg-total-tipo']||'all';
+    d.vendas.periodo=o['cfg-vendas-periodo']||'30'; d.vendas.revendedor=o['cfg-vendas-revendedor']||''; d.vendas.tipo=o['cfg-vendas-tipo']||'all'; d.vendas.lucro=!!o['cfg-vendas-lucro'];
+    d.consignado.escopo=o['cfg-cons-escopo']||'consignado'; d.consignado.revendedor=o['cfg-cons-revendedor']||''; d.consignado.tipo=o['cfg-cons-tipo']||'all'; d.consignado.custo=!!o['cfg-cons-custo'];
+    d.capital.tipo=o['cfg-capital-tipo']||'all'; d.capital.venda=!!o['cfg-capital-venda'];
+  }
+  return d;
+}
+function salvarCfgCards(avisar){
   try{
-    var cfg={};
-    ['cfg-total-tipo','cfg-vendas-periodo','cfg-vendas-revendedor','cfg-vendas-tipo',
-     'cfg-cons-escopo','cfg-cons-revendedor','cfg-cons-tipo','cfg-capital-tipo'].forEach(function(id){
-      var el=document.getElementById(id);
-      if(el) cfg[id]=el.value;
-    });
-    ['cfg-vendas-lucro','cfg-cons-custo','cfg-capital-venda'].forEach(function(id){
-      var el=document.getElementById(id);
-      if(el) cfg[id]=el.checked;
-    });
-    localStorage.setItem('luxus_cfg_cards',JSON.stringify(cfg));
+    var v=function(id,def){var e=document.getElementById(id);return e?e.value:def;};
+    var k=function(id){var e=document.getElementById(id);return !!(e&&e.checked);};
+    var st=[];
+    ['estoque','consignado','vendido'].forEach(function(x){var e=document.getElementById('cfg-total-status-'+x);if(e&&e.checked)st.push(e.value);});
+    cfgCards={
+      total:{tipo:v('cfg-total-tipo','all'),status:(k('cfg-total-status-all')||!st.length)?'all':st},
+      vendas:{periodo:v('cfg-vendas-periodo','30'),revendedor:v('cfg-vendas-revendedor',''),tipo:v('cfg-vendas-tipo','all'),lucro:k('cfg-vendas-lucro')},
+      consignado:{revendedor:v('cfg-cons-revendedor',''),tipo:v('cfg-cons-tipo','all'),custo:k('cfg-cons-custo'),escopo:v('cfg-cons-escopo','consignado')},
+      capital:{tipo:v('cfg-capital-tipo','all'),venda:k('cfg-capital-venda')}
+    };
+    localStorage.setItem('luxus_cfg_cards',JSON.stringify(cfgCards));
     renderDashboard();
+    if(avisar===true) showToast('Cards do Dashboard atualizados','success');
   }catch(e){}
 }
-
+// Marcar "Todos" desmarca os demais; marcar algum status desmarca "Todos"; sem nenhum marcado volta a "Todos"
+function onStatusCheckAll(card){
+  var t=document.getElementById('cfg-'+card+'-status-all');
+  if(t&&t.checked) ['estoque','consignado','vendido'].forEach(function(x){var e=document.getElementById('cfg-'+card+'-status-'+x);if(e)e.checked=false;});
+  else if(t) t.checked=true;
+  salvarCfgCards();
+}
+function onStatusCheck(card){
+  var t=document.getElementById('cfg-'+card+'-status-all'), algum=false;
+  ['estoque','consignado','vendido'].forEach(function(x){var e=document.getElementById('cfg-'+card+'-status-'+x);if(e&&e.checked)algum=true;});
+  if(t) t.checked=!algum;
+  salvarCfgCards();
+}
 function carregarCfgCards(){
   try{
-    var cfg=JSON.parse(localStorage.getItem('luxus_cfg_cards')||'{}');
-    Object.keys(cfg).forEach(function(id){
-      var el=document.getElementById(id);
-      if(!el) return;
-      if(typeof cfg[id]==='boolean') el.checked=cfg[id];
-      else el.value=cfg[id];
+    var c=cfgCards;
+    ['cfg-vendas-revendedor','cfg-cons-revendedor'].forEach(function(id){
+      var sel=document.getElementById(id); if(!sel) return;
+      sel.innerHTML='<option value="">Todos</option>'+revendedores.map(function(r){return '<option value="'+String(r.Nome).replace(/"/g,'&quot;')+'">'+r.Nome+'</option>';}).join('');
     });
+    var set=function(id,val){var e=document.getElementById(id);if(e)e.value=val;};
+    var chk=function(id,val){var e=document.getElementById(id);if(e)e.checked=!!val;};
+    set('cfg-total-tipo',c.total.tipo);
+    var all=c.total.status==='all', arr=Array.isArray(c.total.status)?c.total.status:(all?[]:[c.total.status]);
+    chk('cfg-total-status-all',all);
+    ['estoque','consignado','vendido'].forEach(function(x){var e=document.getElementById('cfg-total-status-'+x);if(e)e.checked=arr.indexOf(e.value)!==-1;});
+    set('cfg-vendas-periodo',c.vendas.periodo); set('cfg-vendas-revendedor',c.vendas.revendedor); set('cfg-vendas-tipo',c.vendas.tipo); chk('cfg-vendas-lucro',c.vendas.lucro);
+    set('cfg-cons-escopo',c.consignado.escopo||'consignado'); set('cfg-cons-revendedor',c.consignado.revendedor); set('cfg-cons-tipo',c.consignado.tipo); chk('cfg-cons-custo',c.consignado.custo);
+    set('cfg-capital-tipo',c.capital.tipo); chk('cfg-capital-venda',c.capital.venda);
   }catch(e){}
 }
 
@@ -5957,12 +5999,18 @@ function filtrarDashboardTipo(status,tipo){
   dashSetTipo(tipo, document.getElementById(tipo==='Perfume'?'dash-ftipo-pf':'dash-ftipo-sj'));
 }
 var _dashQtd=function(n){return n+' peça'+(n===1?'':'s');};
-function renderDashboard(){
+// Itens do card "Peças no Sistema". Um único cálculo para renderDashboard e renderDashTable (antes cada um tinha o seu,
+// e com "todos os status" um excluía os vendidos e o outro não — o número mudava conforme a tela era redesenhada).
+function _itensCardTotal(){
   var c=cfgCards;
-  var itemsTotal=inventory.filter(function(i){
+  return inventory.filter(function(i){
     var statusOk=c.total.status==='all'?i.Status!=='Vendido':(Array.isArray(c.total.status)?c.total.status.indexOf(i.Status)!==-1:i.Status===c.total.status);
     return statusOk&&(c.total.tipo==='all'||i.Tipo===c.total.tipo);
   });
+}
+function renderDashboard(){
+  var c=cfgCards;
+  var itemsTotal=_itensCardTotal();
   document.getElementById('dash-total').textContent=itemsTotal.length;
   _dashSub('dash-sub-total',itemsTotal,function(){return 1;},_dashQtd,'all',c.total.tipo);
   var itemsCap=inventory.filter(function(i){return i.Status==='Em Estoque'&&(c.capital.tipo==='all'||i.Tipo===c.capital.tipo);});
@@ -5992,7 +6040,11 @@ function renderDashboard(){
 }
 
 function renderStatsPorTipo(tipo,cid){
-  var items=inventory.filter(function(i){return i.Tipo===tipo;});
+  // Mesmo universo do card "Peças no Sistema": só o que ainda está com você (Em Estoque, Consignado, Em Maleta).
+  // Os vendidos ficam fora das contagens e aparecem numa linha separada no rodapé.
+  var todosTipo=inventory.filter(function(i){return i.Tipo===tipo;});
+  var items=todosTipo.filter(function(i){return i.Status!=='Vendido';});
+  var qtdVend=todosTipo.length-items.length;
   var grupos={};
   items.forEach(function(i){var c=i.Categoria||'__sem_cat__';if(!grupos[c])grupos[c]=[];grupos[c].push(i);});
 
@@ -6022,7 +6074,19 @@ function renderStatsPorTipo(tipo,cid){
       +'</div>';
   });
   var bd=document.getElementById(cid==='stats-semijoia'?'badge-total-semijoia':'badge-total-perfume');if(bd)bd.textContent=items.length+(items.length===1?' item':' itens');
+  if(qtdVend>0) html+='<div onclick="dashVerVendidosTipo(\''+tipo+'\')" title="Ver os vendidos" style="display:flex;align-items:center;padding:7px 8px;margin-top:4px;cursor:pointer;border-top:1px dashed var(--gray-200);font-size:12px;color:var(--gray-400);"><i class="fas fa-check-circle" style="margin-right:6px;"></i><span>Já vendidos (não contam acima)</span><span style="flex:1;"></span><span style="font-weight:600;">'+qtdVend+'</span></div>';
   var el=document.getElementById(cid);if(el)el.innerHTML=html||'<p style="font-size:12px;color:var(--gray-400);text-align:center;padding:12px 0;">Nenhuma categoria</p>';
+}
+function dashVerVendidosTipo(tipo){
+  dashStatusFilters={vendido:true}; dashCatFilters={}; dashRevFilter=''; dashTipoFilter=tipo;
+  ['estoque','maleta','consignado','vendido'].forEach(function(x){var e=document.getElementById('dash-fstatus-'+x);if(e)e.classList.toggle('active',x==='vendido');});
+  var ea=document.getElementById('dash-fstatus-all'); if(ea) ea.classList.remove('active');
+  ['dash-ftipo-all','dash-ftipo-sj','dash-ftipo-pf'].forEach(function(id){var e=document.getElementById(id);if(e)e.classList.remove('active');});
+  var b=document.getElementById(tipo==='Perfume'?'dash-ftipo-pf':'dash-ftipo-sj'); if(b) b.classList.add('active');
+  var chip=document.getElementById('dash-chip-rev'); if(chip) chip.style.display='none';
+  renderStatsPorTipo('Semi Joia','stats-semijoia'); renderStatsPorTipo('Perfume','stats-perfume');
+  renderCatChips(); renderDashTable();
+  var t=document.getElementById('dash-table'); if(t) t.scrollIntoView({behavior:'smooth',block:'start'});
 }
 
 
@@ -6034,6 +6098,12 @@ function dashClicarCategoria(tipo,cat){
   // Toggle — usa __sem_cat__ para itens sem categoria
   if(dashCatFilters[cat])delete dashCatFilters[cat];
   else dashCatFilters[cat]=true;
+  // As contagens da categoria não incluem vendidos: sem filtro de status escolhido, a tabela também não os mostra
+  if(!Object.keys(dashStatusFilters).length){
+    dashStatusFilters={estoque:true,maleta:true,consignado:true};
+    var ea=document.getElementById('dash-fstatus-all'); if(ea) ea.classList.remove('active');
+    ['estoque','maleta','consignado'].forEach(function(x){var e=document.getElementById('dash-fstatus-'+x);if(e)e.classList.add('active');});
+  }
   dashRevFilter='';
   var chip=document.getElementById('dash-chip-rev');if(chip)chip.style.display='none';
   renderStatsPorTipo('Semi Joia','stats-semijoia');
@@ -6254,7 +6324,7 @@ function renderDashTable(){
       if(el&&el.parentElement){el.parentElement.style.outline='none';}
     });
     var c=cfgCards;
-    var itemsTotal=inventory.filter(function(i){return(c.total.tipo==='all'||i.Tipo===c.total.tipo)&&(c.total.status==='all'||Array.isArray(c.total.status)?c.total.status==='all'||(Array.isArray(c.total.status)&&c.total.status.indexOf(i.Status)!==-1):i.Status===c.total.status);});
+    var itemsTotal=_itensCardTotal();
     document.getElementById('dash-total').textContent=itemsTotal.length;
     _dashSub('dash-sub-total',itemsTotal,function(){return 1;},_dashQtd,'all',c.total.tipo);
     var itemsCap=inventory.filter(function(i){return i.Status==='Em Estoque'&&(c.capital.tipo==='all'||i.Tipo===c.capital.tipo);});
