@@ -948,6 +948,20 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
   </div>
 </div>
 
+<!-- MODAL INATIVAR REVENDEDOR (tem itens) -->
+<div id="modal-inativar-rev" class="modal-overlay" style="align-items:center;">
+  <div class="modal-box" style="max-width:380px;text-align:center;">
+    <div style="font-size:2rem;margin-bottom:.75rem;">🚫</div>
+    <h3 style="font-size:16px;font-weight:700;color:var(--gray-800);margin-bottom:.5rem;">Não dá para inativar ainda</h3>
+    <p id="inativar-rev-txt" style="font-size:13px;color:var(--gray-500);margin-bottom:1.5rem;"></p>
+    <div style="display:flex;flex-direction:column;gap:.75rem;">
+      <button onclick="_confirmarInativarRev('estoque')" class="btn-primary" style="padding:.875rem;font-size:14px;"><i class="fas fa-warehouse" style="margin-right:8px;"></i>Voltar os itens ao Estoque e inativar</button>
+      <button onclick="_confirmarInativarRev('maleta')" class="btn-secondary" style="padding:.875rem;font-size:14px;color:#f59e0b;border-color:#fcd34d;"><i class="fas fa-briefcase" style="margin-right:8px;"></i>Montar uma maleta sem revendedor e inativar</button>
+      <button onclick="fecharModal('modal-inativar-rev')" class="btn-secondary" style="padding:.875rem;font-size:14px;">Cancelar</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL COLUNAS -->
 <div id="modal-colunas" class="modal-overlay">
   <div class="modal-content" style="max-width:420px;">
@@ -2292,7 +2306,7 @@ function renderDetalhesMaleta(){
   // Select revendedor
   var sel = document.getElementById('maleta-revendedor-sel');
   sel.innerHTML = '<option value="">Selecione o revendedor...</option>';
-  revendedores.forEach(function(r){ sel.innerHTML += '<option value="'+r.rowId+'"'+(m.revendedorId===String(r.rowId)?' selected':'')+'>'+r.Nome+'</option>'; });
+  _revParaSelecao(m.revendedorId).forEach(function(r){ sel.innerHTML += '<option value="'+r.rowId+'"'+(m.revendedorId===String(r.rowId)?' selected':'')+'>'+r.Nome+'</option>'; });
   onChangeMaletaRevendedor();
 
   // Itens
@@ -4197,7 +4211,7 @@ function atrelarRevendedor(id) {
   if (!doc) return;
 
   // Monta select de revendedores
-  var opts = revendedores.map(function(r){ return '<option value="'+r.rowId+'">'+r.Nome+'</option>'; }).join('');
+  var opts = _revAtivos().map(function(r){ return '<option value="'+r.rowId+'">'+r.Nome+'</option>'; }).join('');
   var sel = '<select id="atrelar-rev-sel" style="width:100%;margin-top:8px;font-size:14px;">'+opts+'</select>';
 
   // Usa confirm via modal simples
@@ -4952,7 +4966,7 @@ function atualizarBarraLote(){
   // Popula revendedores
   var sel = document.getElementById('lote-revendedor');
   if(sel && sel.options.length <= 2){
-    revendedores.forEach(function(r){
+    _revAtivos().forEach(function(r){
       var opt=document.createElement('option');opt.value=r.Nome;opt.textContent=r.Nome;sel.appendChild(opt);
     });
   }
@@ -5258,7 +5272,7 @@ function switchSubtab(sub){
   if(sub==='historico')renderHistorico();
   if(sub==='financeiro')renderFinanceiro();
   if(sub==='entrega'){renderUltimasEntregas();carregarSelectEntrega();renderMaletasAtivas();carregarMaletas();}
-  if(sub==='conferencia'){var selRevConf=document.getElementById('conf-filtro-revendedor');if(selRevConf){selRevConf.innerHTML='<option value="todos">Todos os revendedores</option>';revendedores.forEach(function(r){selRevConf.innerHTML+='<option value="'+r.Nome+'">'+r.Nome+'</option>';});carregarMaletasConf();}atualizarCategoriasConf();atualizarMaletasConf();iniciarConferencia();}
+  if(sub==='conferencia'){var selRevConf=document.getElementById('conf-filtro-revendedor');if(selRevConf){selRevConf.innerHTML='<option value="todos">Todos os revendedores</option>';_revAtivos().forEach(function(r){selRevConf.innerHTML+='<option value="'+r.Nome+'">'+r.Nome+'</option>';});carregarMaletasConf();}atualizarCategoriasConf();atualizarMaletasConf();iniciarConferencia();}
 }
 
 // =====================================================
@@ -5292,6 +5306,7 @@ function normalizarRevendedores(lista){
     r.Nome = String(r.Nome||'');
     r.Contato = String(r.Contato||'');
     r.CPF = String(r.CPF||'');
+    r.Ativo = !_revInativo(r);
     return r;
   });
 }
@@ -5308,17 +5323,17 @@ function carregarSelectEntrega(){
 
 function carregarRevendedoresSelects(){
   var opts='<option value="">Em Estoque</option>';
-  revendedores.forEach(function(r){opts+='<option value="'+r.Nome+'">'+r.Nome+'</option>';});
+  _revAtivos().forEach(function(r){opts+='<option value="'+r.Nome+'">'+r.Nome+'</option>';});
   var e1=document.getElementById('entrada-revendedor');if(e1)e1.innerHTML=opts;
   var opts2='<option value="">Selecione...</option>';
-  revendedores.forEach(function(r){opts2+='<option value="'+r.Nome+'">'+r.Nome+'</option>';});
+  _revAtivos().forEach(function(r){opts2+='<option value="'+r.Nome+'">'+r.Nome+'</option>';});
   var e2=document.getElementById('edit-revendedor');if(e2)e2.innerHTML=opts2;
   carregarRevendedoresFechamento();
   var sel=document.getElementById('maleta-revendedor-sel');
   if(sel){
     var curVal=sel.value;
     sel.innerHTML='<option value="">Selecione o revendedor...</option>';
-    revendedores.forEach(function(r){
+    _revAtivos().forEach(function(r){
       sel.innerHTML+='<option value="'+r.rowId+'"'+(curVal===String(r.rowId)?' selected':'')+'>'+r.Nome+'</option>';
     });
   }
@@ -5330,20 +5345,92 @@ function renderRevendedores(){
     el.innerHTML='<p style="font-size:13px;color:var(--gray-400);text-align:center;padding:1rem;">Nenhum revendedor cadastrado.</p>';
     return;
   }
-  el.innerHTML=revendedores.map(function(r){
+  // Ativos primeiro; inativos ao final, em cinza e com selo
+  var ordenados=revendedores.filter(function(r){return !_revInativo(r);}).concat(revendedores.filter(_revInativo));
+  el.innerHTML=ordenados.map(function(r){
     var contato=r.Contato?'('+r.Contato+') · ':'Sem contato · ';
     var cpf=r.CPF?'CPF: '+r.CPF+' · ':'';
-    return '<div class="card-light" style="padding:.875rem 1rem;display:flex;align-items:center;justify-content:space-between;gap:8px;">'
+    var inat=_revInativo(r);
+    return '<div class="card-light" style="padding:.875rem 1rem;display:flex;align-items:center;justify-content:space-between;gap:8px;'+(inat?'opacity:.65;background:var(--gray-50);':'')+'">'
       +'<div>'
-      +'<div style="font-weight:600;font-size:14px;color:var(--gray-800);">'+r.Nome+'</div>'
+      +'<div style="font-weight:600;font-size:14px;color:var(--gray-800);">'+r.Nome+(inat?' <span style="font-size:10px;font-weight:600;background:var(--gray-200);color:var(--gray-600);padding:2px 7px;border-radius:10px;vertical-align:middle;margin-left:4px;">Inativo</span>':'')+'</div>'
       +'<div style="font-size:12px;color:var(--gray-500);">'+contato+cpf+(r.Percentual||50)+'% comissão</div>'
       +'</div>'
-      +'<div style="display:flex;gap:6px;">'
+      +'<div style="display:flex;gap:6px;align-items:center;">'
+      +'<div class="toggle-switch" title="'+(inat?'Inativo — clique para ativar':'Ativo — clique para inativar')+'" style="margin-right:4px;"><input type="checkbox" '+(inat?'':'checked')+' data-rid="'+r.rowId+'" onclick="event.preventDefault();alternarAtivoRevendedor(this.getAttribute(\'data-rid\'))"><span class="toggle-slider" onclick="this.previousElementSibling.click()"></span></div>'
       +'<button data-rid="'+r.rowId+'" onclick="editarRevendedor(this.getAttribute(\'data-rid\'))" class="btn-secondary" style="padding:5px 10px;font-size:12px;"><i class="fas fa-pen"></i></button>'
       +'<button data-rid="'+r.rowId+'" onclick="excluirRevendedor(this.getAttribute(\'data-rid\'))" class="btn-secondary" style="padding:5px 10px;font-size:12px;color:#dc2626;border-color:#fca5a5;"><i class="fas fa-trash"></i></button>'
       +'</div>'
       +'</div>';
   }).join('');
+}
+
+// ── Revendedor ativo / inativo ─────────────────────────────────────────────────
+// Inativo: some das listas de NOVAS ações (maleta, entrega, fechamento, entrada, conferência). Continua no Financeiro,
+// Histórico, Relatórios e Dashboard (dívidas e fechamentos antigos não se perdem). Gravado na coluna "Ativo" da aba Revendedores
+// (vazio = ativo).
+function _revInativo(r){
+  if(!r) return false;
+  var a=r.Ativo; if(a===undefined||a===null||a==='') return false;
+  if(a===false) return true;
+  return ['FALSE','0','NAO','NÃO','INATIVO'].indexOf(String(a).toUpperCase().trim())!==-1;
+}
+function _revAtivos(){ return revendedores.filter(function(r){return !_revInativo(r);}); }
+// Para telas de edição: os ativos + o que já está selecionado (mesmo que inativo), pra não perder o valor atual
+function _revParaSelecao(idAtual){ return revendedores.filter(function(r){return !_revInativo(r)||String(r.rowId)===String(idAtual);}); }
+function _itensComRevendedor(nome){ return inventory.filter(function(i){return i.Revendedor===nome&&(i.Status==='Consignado'||i.Status==='Em Maleta');}); }
+function _maletasAbertasDe(nome){ return maletas.filter(function(m){return m.revendedor===nome&&!m.fechada;}); }
+var _inativandoRev=null;
+function _gravarRevAtivo(rev,ativo){
+  rev.Ativo=!!ativo;
+  syncDrive({action:'editRevendedor',rowId:String(rev.rowId),ativo:!!ativo});
+  renderRevendedores(); carregarRevendedoresSelects(); atualizarCache();
+}
+function alternarAtivoRevendedor(rowId){
+  var rev=revendedores.find(function(r){return String(r.rowId)===String(rowId);}); if(!rev) return;
+  if(_revInativo(rev)){ _gravarRevAtivo(rev,true); showToast(rev.Nome+' voltou a ficar ativo(a)','success'); return; }
+  var itens=_itensComRevendedor(rev.Nome);
+  if(itens.length){
+    _inativandoRev=rev.rowId;
+    var cons=itens.filter(function(i){return i.Status==='Consignado';}).length, mal=itens.length-cons;
+    var det=[]; if(cons) det.push(cons+' consignado(s)'); if(mal) det.push(mal+' em maleta');
+    document.getElementById('inativar-rev-txt').textContent=rev.Nome+' ainda tem '+itens.length+' item(s) ('+det.join(' e ')+'). Não dá para inativar com itens no nome dele(a). O que fazer com eles?';
+    abrirModal('modal-inativar-rev');
+    return;
+  }
+  confirmarAcao('Inativar '+rev.Nome+'?\n\nEla deixa de aparecer nas listas de nova maleta, entrega e fechamento. Financeiro, histórico e relatórios continuam como estão.', function(){
+    _maletasAbertasDe(rev.Nome).forEach(function(m){ _marcarMaletaRemovida(m.id); });
+    maletas=maletas.filter(function(m){return !(m.revendedor===rev.Nome&&!m.fechada);});
+    salvarMaletas();
+    _gravarRevAtivo(rev,false);
+    try{renderListaMaletas();renderMaletasAtivas();}catch(e){}
+    showToast(rev.Nome+' inativado(a)','success');
+  });
+}
+function _confirmarInativarRev(opcao){
+  fecharModal('modal-inativar-rev');
+  var rev=revendedores.find(function(r){return String(r.rowId)===String(_inativandoRev);}); _inativandoRev=null;
+  if(!rev) return;
+  var itens=_itensComRevendedor(rev.Nome), novoStatus=opcao==='estoque'?'Em Estoque':'Em Maleta', batch=[];
+  itens.forEach(function(it){
+    it.Status=novoStatus; it.Revendedor=''; it.DataVenda='';
+    batch.push({rowId:it.rowId,status:novoStatus,revendedor:'',dataVenda:''});
+  });
+  _syncInventarioEmLotes(batch,40,700);
+  // as maletas abertas dela deixam de existir (os itens voltaram)
+  _maletasAbertasDe(rev.Nome).forEach(function(m){ _marcarMaletaRemovida(m.id); });
+  maletas=maletas.filter(function(m){return !(m.revendedor===rev.Nome&&!m.fechada);});
+  if(opcao==='maleta' && itens.length){
+    var agora=new Date().toISOString(), dd=new Date().toLocaleDateString('pt-BR');
+    maletas.unshift({id:Date.now()+11,nome:'Maleta — ex-'+String(rev.Nome).split(' ')[0]+' ('+dd+')',itens:itens.slice(),revendedor:'',revendedorId:'',
+      dataCriacao:agora,entregue:false,fechada:false,complemento:false,
+      log:[{data:agora,evento:'Criada ao inativar '+rev.Nome+' — '+itens.length+' item(s) sem revendedor'}]});
+  }
+  salvarMaletas();
+  _gravarRevAtivo(rev,false);
+  try{renderListaMaletas();renderMaletasAtivas();}catch(e){}
+  renderDashboard();
+  showToast(rev.Nome+' inativado(a) — '+itens.length+' item(s) '+(opcao==='estoque'?'voltaram ao estoque':'foram para uma maleta sem revendedor'),'success');
 }
 
 function renderCategorias(){
@@ -6385,7 +6472,7 @@ function renderUltimasEntradas(){var ultimas=inventory.slice().sort(function(a,b
 // =====================================================
 // FECHAMENTO
 // =====================================================
-function carregarRevendedoresFechamento(){var sel=document.getElementById('fechamento-revendedor');var opts='<option value="">Escolha um revendedor...</option>';revendedores.forEach(function(r){opts+='<option value="'+r.Nome+'">'+r.Nome+'</option>';});sel.innerHTML=opts;}
+function carregarRevendedoresFechamento(){var sel=document.getElementById('fechamento-revendedor');var opts='<option value="">Escolha um revendedor...</option>';_revAtivos().forEach(function(r){opts+='<option value="'+r.Nome+'">'+r.Nome+'</option>';});sel.innerHTML=opts;}
 function carregarMaletasFechamento(){
   var nome = document.getElementById('fechamento-revendedor').value;
   var wrap = document.getElementById('fechamento-maleta-wrap');
