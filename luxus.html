@@ -3856,24 +3856,34 @@ function _syncInventarioEmLotes(itens, tam, pausaMs){
 // (item que está na maleta mas aparece Em Estoque ou Em Maleta sem revendedor).
 function conferirMaletasEntregues(){
   var porRowId={}; inventory.forEach(function(i){ porRowId[String(i.rowId)]=i; });
-  var achados=[], porMaleta={}, semLista=0, totalMaletas=0;
+  // itens devolvidos de propósito (documentos de ajuste) não contam como "ficaram pra trás"
+  var devolvidos={};
+  (historicEntregas||[]).forEach(function(d){ if(d && (d.tipo==='ajuste'||d.ajuste)) (d.itens||[]).forEach(function(it){ devolvidos[String(d.revendedor)+'|'+String(it.rowId)]=true; }); });
+  var achados=[], porMaleta={}, semLista=[], conferidas=0, vistos={};
   maletas.filter(function(m){ return m.entregue && !m.fechada && m.revendedor; }).forEach(function(m){
-    totalMaletas++;
-    if(!(m.itens||[]).length){ semLista++; return; }
-    m.itens.forEach(function(it){
-      var inv=porRowId[String(it.rowId)]; if(!inv) return;
+    // lista de itens da maleta; se ela não tem (maleta vinda da planilha), usa o documento de entrega dela
+    var lista=(m.itens||[]);
+    if(!lista.length){
+      var doc=(historicEntregas||[]).find(function(d){ return d && d.tipo==='entrega' && String(d.maletaId)===String(m.id) && (d.itens||[]).length; });
+      if(doc) lista=doc.itens;
+    }
+    if(!lista.length){ semLista.push(m.nome); return; }
+    conferidas++;
+    lista.forEach(function(it){
+      var k=String(it.rowId), inv=porRowId[k]; if(!inv||vistos[k]) return;
+      if(devolvidos[String(m.revendedor)+'|'+k]) return;
       var pendente = inv.Status==='Em Estoque' || (inv.Status==='Em Maleta' && (!inv.Revendedor || inv.Revendedor===m.revendedor));
-      if(pendente){ achados.push({inv:inv,rev:m.revendedor}); porMaleta[m.nome]=(porMaleta[m.nome]||0)+1; }
+      if(pendente){ vistos[k]=true; achados.push({inv:inv,rev:m.revendedor}); porMaleta[m.nome]=(porMaleta[m.nome]||0)+1; }
     });
   });
+  var aviso = semLista.length ? ' Sem lista de itens neste aparelho (não deu para conferir): '+semLista.join(', ')+'.' : '';
   if(!achados.length){
-    showToast(semLista===totalMaletas && totalMaletas>0
-      ? 'Neste aparelho as maletas entregues não guardam a lista de itens — use a aba Conferência para conferir.'
-      : 'Conferido: os itens das maletas entregues estão Consignados no nome do revendedor.', semLista===totalMaletas && totalMaletas>0?'info':'success');
+    if(!conferidas){ showToast('Não consegui conferir: as maletas entregues não têm lista de itens neste aparelho.'+aviso,'warning'); return; }
+    showToast('Conferido ('+conferidas+' maleta(s)): os itens estão Consignados no nome do revendedor.'+aviso, semLista.length?'warning':'success');
     return;
   }
   var det=Object.keys(porMaleta).map(function(n){ return n+': '+porMaleta[n]; }).join(' · ');
-  confirmarAcao(achados.length+' item(s) estão em maletas entregues mas não aparecem como Consignados ('+det+').\n\nCorrigir agora? Eles passam para Consignado no nome do revendedor da maleta.', function(){
+  confirmarAcao(achados.length+' item(s) estão em maletas entregues mas não aparecem como Consignados ('+det+').'+aviso+'\n\nCorrigir agora? Eles passam para Consignado no nome do revendedor da maleta.', function(){
     var batch=[];
     achados.forEach(function(a){ a.inv.Status='Consignado'; a.inv.Revendedor=a.rev; a.inv.DataVenda=''; batch.push({rowId:a.inv.rowId,status:'Consignado',revendedor:a.rev,dataVenda:''}); });
     _syncInventarioEmLotes(batch,40);
@@ -8558,6 +8568,33 @@ function fecharScanner(){
 // 1) já existe item com o mesmo código -> copia descrição, tipo, categoria, custo e venda
 // 2) código de 13 dígitos "500" + modelo(4) + custo em centavos(6): o custo vem do código e, se o modelo
 //    já foi cadastrado, a descrição (ex.: 2428AN-00550F) e a categoria vêm do modelo
+// modelo (4 dígitos do código de barras) -> letras, tipo, categoria e se a descrição leva o número, lidos dos itens já cadastrados
+var _modCod = {key:'', mapa:{}};
+function _modelosPorCodigo(){
+  var chave = inventory.length + '|' + Object.keys(categorias).map(function(t){ return (categorias[t]||[]).join(','); }).join('|');
+  if(_modCod.key === chave) return _modCod.mapa;
+  var tmp = {};
+  inventory.forEach(function(i){
+    var c = _normCodigoItem(i.Codigo);
+    if(!/^5\d{12}$/.test(c) || !i.Tipo || !i.Categoria) return;
+    var d = String(i.Descricao||'').toUpperCase(), letras = _prefixoDescricao(d);
+    if(letras.length < 2) return;
+    var mod = parseInt(c.slice(3,7),10);
+    var k = letras+'\u0001'+i.Tipo+'\u0001'+i.Categoria+'\u0001'+(/^\d/.test(d)?'1':'0');
+    var o = tmp[mod] || (tmp[mod] = {});
+    o[k] = (o[k]||0)+1;
+  });
+  var mapa = {};
+  Object.keys(tmp).forEach(function(mod){
+    var ks = Object.keys(tmp[mod]).sort(function(a,b){ return tmp[mod][b]-tmp[mod][a]; });
+    for(var j=0;j<ks.length;j++){
+      var p = ks[j].split('\u0001');
+      if((categorias[p[1]]||[]).indexOf(p[2]) !== -1){ mapa[mod] = {letras:p[0], tipo:p[1], cat:p[2], comNum:p[3]==='1'}; break; }
+    }
+  });
+  _modCod = {key:chave, mapa:mapa};
+  return mapa;
+}
 function _dadosParaCadastro(codigo){
   var cn = _normCodigoItem(codigo);
   if(cn === '') return null;
@@ -8581,6 +8618,13 @@ function _dadosParaCadastro(codigo){
   if(/^500\d{10}$/.test(dig)){
     var modelo = parseInt(dig.slice(3,7),10), custoC = parseInt(dig.slice(7),10)/100;
     if(!(custoC > 0)) return null;
+    var preco5 = String(Math.round(custoC*10)).padStart(5,'0');
+    // modelo já conhecido pelo CÓDIGO dos itens cadastrados (vale também p/ modelos baixos, cuja descrição não leva o número: BR-00390F)
+    var mc = _modelosPorCodigo()[modelo];
+    if(mc){
+      return { desc:(mc.comNum ? modelo : '')+mc.letras+'-'+preco5+'F', tipo:mc.tipo, cat:mc.cat, custo:custoC, venda:custoC*2,
+        texto:'Modelo '+modelo+' já cadastrado ('+mc.cat+'); custo R$ '+custoC.toFixed(2).replace('.',',')+' calculado pelo código.' };
+    }
     var cont = {}, total = 0;
     inventory.forEach(function(i){
       var m = /^0*(\d+)([A-ZÀ-Ý]+)-/.exec(String(i.Descricao||'').toUpperCase());
@@ -8589,7 +8633,6 @@ function _dadosParaCadastro(codigo){
       cont[k] = (cont[k]||0)+1; total++;
     });
     var ks = Object.keys(cont).sort(function(a,b){ return cont[b]-cont[a]; });
-    var preco5 = String(Math.round(custoC*10)).padStart(5,'0');
     if(ks.length){
       var p = ks[0].split('\u0001');
       if((categorias[p[1]]||[]).indexOf(p[2]) !== -1){
