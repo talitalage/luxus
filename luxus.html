@@ -1854,6 +1854,16 @@ function _filaEnviar(){
     function proximo(){
       if(!_fila.length){ resolve(true); return; }
       var e=_fila[0];
+      // vários cadastros seguidos na fila: manda juntos (uma gravação na planilha em vez de uma por peça)
+      if(_loteOk===null && _fila.length>1 && _ehCadastroSimples(_fila[0]) && _ehCadastroSimples(_fila[1])){ _verLote().then(proximo); return; }
+      var lote=_filaLoteCadastros();
+      if(lote){
+        _filaPostLote(lote).then(function(ok){
+          if(ok){ _fila.splice(0,lote.length); _filaFalhas=0; _filaSalvar(); _filaAtualizarAviso(); setTimeout(proximo,150); }
+          else resolve(false);
+        });
+        return;
+      }
       _filaEntregar(e).then(function(ok){
         if(ok){ _fila.shift(); _filaFalhas=0; _filaSalvar(); _filaAtualizarAviso(); setTimeout(proximo,150); }
         else resolve(false);
@@ -1872,6 +1882,48 @@ function _filaEnviar(){
     return ok;
   });
   return _filaRodando;
+}
+// ---- cadastros em lote (precisa do Code.gs novo: ação addInventarioLote; o app confere com ?action=ping) ----
+var _loteOk=null, _loteTs=0;
+function _ehCadastroSimples(e){ return !!(e && e.payload && e.payload.action==='addInventario' && !e.ambiguo && !e.enviando); }
+function _verLote(){
+  return new Promise(function(resolve){
+    var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+    var to=setTimeout(function(){ if(ctl) ctl.abort(); },15000);
+    fetch(scriptUrl+'?action=ping',{method:'GET',cache:'no-cache',signal:ctl?ctl.signal:undefined})
+    .then(function(r){ return r.json(); })
+    .then(function(d){ clearTimeout(to); _loteOk=!!(d && d.lote===true); _loteTs=Date.now(); resolve(_loteOk); })
+    .catch(function(){ clearTimeout(to); _loteOk=false; _loteTs=Date.now(); resolve(false); });
+  });
+}
+function _filaLoteCadastros(){
+  if(_loteOk===false && Date.now()-_loteTs>300000) _loteOk=null;     // Code.gs pode ter sido atualizado: confere de novo depois de 5 min
+  if(_loteOk!==true) return null;
+  var l=[];
+  for(var i=0;i<_fila.length && l.length<25;i++){ if(!_ehCadastroSimples(_fila[i])) break; l.push(_fila[i]); }
+  return l.length>1 ? l : null;
+}
+function _filaPostLote(lote){
+  return new Promise(function(resolve){
+    var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+    var estourou=false;
+    var to=setTimeout(function(){ estourou=true; if(ctl) ctl.abort(); },90000);
+    var itens=lote.map(function(e){ var c={}; for(var k in e.payload) if(k!=='localRowId'&&k!=='action') c[k]=e.payload[k]; return c; });
+    lote.forEach(function(e){ e.tentTs=Date.now(); e.enviando=true; });
+    _filaSalvar();
+    fetch(scriptUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'addInventarioLote',items:itens}),signal:ctl?ctl.signal:undefined})
+    .then(function(){
+      clearTimeout(to);
+      lote.forEach(function(e){ if(e.payload.localRowId!==undefined) _novosEntregue[String(e.payload.localRowId)]=Date.now(); delete e.enviando; });
+      resolve(true);
+    })
+    .catch(function(err){
+      clearTimeout(to);
+      console.warn('fila de envio (lote): falhou, fica guardado', err);
+      lote.forEach(function(e){ e.tent=(e.tent||0)+1; delete e.enviando; if(estourou) e.ambiguo=true; });   // pode ter chegado: confere antes de reenviar
+      _filaSalvar(); resolve(false);
+    });
+  });
 }
 function _filaEntregar(e){
   var p=e.payload||{};
