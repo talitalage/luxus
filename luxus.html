@@ -288,7 +288,10 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
       <div class="card-light" style="padding:1.25rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
           <h3 class="section-title" style="margin:0;"><i class="fas fa-hand-holding"></i>Maletas ativas</h3>
-          <button onclick="renderMaletasAtivas()" class="btn-secondary" style="padding:4px 10px;font-size:12px;" title="Atualizar"><i class="fas fa-sync-alt"></i></button>
+          <div style="display:flex;gap:6px;">
+            <button onclick="conferirMaletasEntregues()" class="btn-secondary" style="padding:4px 10px;font-size:12px;" title="Conferir os itens das maletas entregues com o estoque e corrigir o que ficou pra trás"><i class="fas fa-clipboard-check" style="margin-right:4px;"></i>Conferir</button>
+            <button onclick="renderMaletasAtivas()" class="btn-secondary" style="padding:4px 10px;font-size:12px;" title="Atualizar"><i class="fas fa-sync-alt"></i></button>
+          </div>
         </div>
         <div id="lista-maletas-ativas" style="display:flex;flex-direction:column;gap:8px;max-height:560px;overflow-y:auto;">
           <p style="font-size:13px;color:var(--gray-400);text-align:center;padding:2rem 0;">Carregando...</p>
@@ -3840,11 +3843,42 @@ function limparAssEntrega() {
 
 // Envia atualizações de inventário em lotes pequenos e espaçados (entregas grandes perdiam itens quando tudo ia de uma vez)
 function _syncInventarioEmLotes(itens, tam, pausaMs){
-  tam = tam||40; pausaMs = pausaMs||700;
+  tam = tam||40;
   if(!itens || !itens.length) return;
   var lotes=[]; for(var i=0;i<itens.length;i+=tam) lotes.push(itens.slice(i,i+tam));
-  lotes.forEach(function(l,k){
-    setTimeout(function(){ syncDrive({action:'batchEditInventario',items:l}); }, k*pausaMs);
+  // Todos os lotes entram AGORA na fila de envio (que é gravada no aparelho e enviada em ordem, um de cada vez).
+  // Antes cada lote esperava um setTimeout (700 ms × nº do lote): se a página fechasse, recarregasse ou o tablet
+  // dormisse nesse intervalo, os lotes que ainda não tinham saído se perdiam — a tela mostrava tudo certo, mas a
+  // planilha ficava com parte dos itens sem atualizar (ex.: maleta entregue com itens ainda "Em Estoque").
+  lotes.forEach(function(l){ syncDrive({action:'batchEditInventario',items:l}); });
+}
+// Confere os itens das maletas entregues (e ainda abertas) com o status no estoque. Corrige o que ficou pra trás
+// (item que está na maleta mas aparece Em Estoque ou Em Maleta sem revendedor).
+function conferirMaletasEntregues(){
+  var porRowId={}; inventory.forEach(function(i){ porRowId[String(i.rowId)]=i; });
+  var achados=[], porMaleta={}, semLista=0, totalMaletas=0;
+  maletas.filter(function(m){ return m.entregue && !m.fechada && m.revendedor; }).forEach(function(m){
+    totalMaletas++;
+    if(!(m.itens||[]).length){ semLista++; return; }
+    m.itens.forEach(function(it){
+      var inv=porRowId[String(it.rowId)]; if(!inv) return;
+      var pendente = inv.Status==='Em Estoque' || (inv.Status==='Em Maleta' && (!inv.Revendedor || inv.Revendedor===m.revendedor));
+      if(pendente){ achados.push({inv:inv,rev:m.revendedor}); porMaleta[m.nome]=(porMaleta[m.nome]||0)+1; }
+    });
+  });
+  if(!achados.length){
+    showToast(semLista===totalMaletas && totalMaletas>0
+      ? 'Neste aparelho as maletas entregues não guardam a lista de itens — use a aba Conferência para conferir.'
+      : 'Conferido: os itens das maletas entregues estão Consignados no nome do revendedor.', semLista===totalMaletas && totalMaletas>0?'info':'success');
+    return;
+  }
+  var det=Object.keys(porMaleta).map(function(n){ return n+': '+porMaleta[n]; }).join(' · ');
+  confirmarAcao(achados.length+' item(s) estão em maletas entregues mas não aparecem como Consignados ('+det+').\n\nCorrigir agora? Eles passam para Consignado no nome do revendedor da maleta.', function(){
+    var batch=[];
+    achados.forEach(function(a){ a.inv.Status='Consignado'; a.inv.Revendedor=a.rev; a.inv.DataVenda=''; batch.push({rowId:a.inv.rowId,status:'Consignado',revendedor:a.rev,dataVenda:''}); });
+    _syncInventarioEmLotes(batch,40);
+    try{ renderDashboard(); renderMaletasAtivas(); renderListaMaletas(); }catch(e){}
+    showToast(achados.length+' item(s) corrigidos para Consignado','success');
   });
 }
 function confirmarEntregaMaleta(){
