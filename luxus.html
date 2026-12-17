@@ -8637,10 +8637,13 @@ function _modelosPorCodigo(){
   var tmp = {};
   inventory.forEach(function(i){
     var c = _normCodigoItem(i.Codigo);
-    if(!/^5\d{12}$/.test(c) || !i.Tipo || !i.Categoria) return;
+    if(!i.Tipo || !i.Categoria) return;
+    var mod;
+    if(/^5\d{12}$/.test(c)) mod = parseInt(c.slice(3,7),10);          // código de barras: 500 + modelo + custo
+    else if(/^\d{1,6}$/.test(c)) mod = parseInt(c,10);                  // código curto antigo (ex.: 000625): o próprio código é o modelo
+    else return;
     var d = String(i.Descricao||'').toUpperCase(), letras = _prefixoDescricao(d);
     if(letras.length < 2) return;
-    var mod = parseInt(c.slice(3,7),10);
     var k = letras+'\u0001'+i.Tipo+'\u0001'+i.Categoria+'\u0001'+(/^\d/.test(d)?'1':'0');
     var o = tmp[mod] || (tmp[mod] = {});
     o[k] = (o[k]||0)+1;
