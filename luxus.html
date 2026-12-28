@@ -1600,11 +1600,15 @@ function loadData() {
   if(indicator){indicator.innerHTML='<i class="fas fa-sync-alt animate-spin"></i> atualizando';indicator.style.color='rgba(255,255,255,.5)';}
 
   // se há alterações guardadas no tablet, envia primeiro; nunca troca os dados do tablet por uma planilha que ainda não recebeu tudo
+  var _t0Leitura=0;
   Promise.resolve(_filaPendentes()?_filaEnviar():true)
-  .then(function(){ return fetch(scriptUrl+'?action=getTudo',{method:'GET',cache:'no-cache'}); })
+  .then(function(){ _t0Leitura=Date.now(); return fetch(scriptUrl+'?action=getTudo',{method:'GET',cache:'no-cache'}); })
   .then(function(r){return r.text();})
   .then(function(t){
     var d=JSON.parse(t);
+    // lançou algo (venda, cadastro...) enquanto a planilha ainda estava sendo lida: essa leitura é mais antiga que o tablet e
+    // não tem o lançamento novo (mesmo já enviado). Aplicar apagaria a venda da tela; fica o que está no tablet.
+    if(_escritaTs>_t0Leitura){ showSyncStatus(true); return; }
     if(_filaPendentes()){
       _filaAtualizarAviso();
       showToast('Ainda há '+_filaPendentes()+' alteração(ões) para enviar — mantive os dados do tablet até enviar.','warning');
@@ -1828,8 +1832,10 @@ function _filaAtualizarAviso(){
   var h=document.getElementById('sync-status');
   if(h){ h.innerHTML='<i class="fas fa-clock"></i> '+n+' aguardando envio'; h.style.color='rgba(253,224,71,1)'; }
 }
+var _escritaTs=0;   // hora do último lançamento feito neste aparelho (ver loadData)
 function syncDrive(payload){
   if(!scriptUrl)return;
+  _escritaTs=Date.now();
   var copia; try{ copia=JSON.parse(JSON.stringify(payload)); }catch(e){ copia=payload; }
   _fila.push({id:Date.now()+'-'+Math.random().toString(36).slice(2,7), ts:Date.now(), payload:copia, tent:0});
   _filaSalvar();
