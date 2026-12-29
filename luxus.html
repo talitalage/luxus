@@ -1360,6 +1360,10 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
           <input id="avulsa-comprador" type="text" placeholder="Nome do cliente..." style="width:100%;margin-top:4px;">
         </div>
         <div style="margin-bottom:.75rem;">
+          <label style="font-size:12px;font-weight:500;color:var(--gray-600);">Data da venda</label>
+          <input id="avulsa-data" type="date" style="width:100%;margin-top:4px;">
+        </div>
+        <div style="margin-bottom:.75rem;">
           <label style="font-size:12px;font-weight:500;color:var(--gray-600);">Valor de venda (R$)</label>
           <input id="avulsa-valor" type="number" step="0.01" placeholder="0,00" style="width:100%;margin-top:4px;font-size:15px;font-weight:600;">
         </div>
@@ -1389,6 +1393,10 @@ body.device-tablet .nav-tab i{display:inline;}  /* mantém ícones — resoluç�
       <div style="margin-bottom:.75rem;">
         <label style="font-size:12px;font-weight:500;color:var(--gray-600);">Nome do comprador *</label>
         <input id="pacote-comprador" type="text" placeholder="Nome do cliente..." style="width:100%;margin-top:4px;">
+      </div>
+      <div style="margin-bottom:.75rem;">
+        <label style="font-size:12px;font-weight:500;color:var(--gray-600);">Data da venda</label>
+        <input id="pacote-data" type="date" style="width:100%;margin-top:4px;">
       </div>
       <div style="margin-bottom:.75rem;">
         <label style="font-size:12px;font-weight:500;color:var(--gray-600);">Bipe os itens</label>
@@ -7666,6 +7674,14 @@ syncDrive({action:'salvarStatus',statusList:statusList,statusCores:statusCores})
 // =====================================================
 var _avulsaItem=null;
 
+// Data da venda avulsa: campo "Data da venda" (padrão = hoje). Hoje usa a hora atual; outro dia grava ao meio-dia (evita virar o dia por fuso).
+function _hojeLocal(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function _setDataAvulsa(){ ['avulsa-data','pacote-data'].forEach(function(id){ var e=document.getElementById(id); if(e) e.value=_hojeLocal(); }); }
+function _lerDataAvulsa(id){
+  var e=document.getElementById(id), v=e?e.value:'';
+  if(!v || v===_hojeLocal()) return new Date().toISOString();
+  var p=v.split('-'); return new Date(+p[0],+p[1]-1,+p[2],12,0,0).toISOString();
+}
 function abrirVendaAvulsa(){
   _avulsaItem=null;
   document.getElementById('avulsa-codigo').value='';
@@ -7673,6 +7689,7 @@ function abrirVendaAvulsa(){
   document.getElementById('avulsa-comprador').value='';
   document.getElementById('avulsa-desc').value='';
   document.getElementById('avulsa-recebido').value='';
+  _setDataAvulsa();
   document.getElementById('avulsa-item-card').style.display='none';
   document.getElementById('avulsa-form').style.display='none';
   document.getElementById('avulsa-erro').style.display='none';
@@ -7684,6 +7701,7 @@ function abrirVendaAvulsa(){
   document.getElementById('pacote-comprador').value = '';
   document.getElementById('pacote-codigo').value = '';
   document.getElementById('pacote-recebido').value = '';
+  _setDataAvulsa();
   document.getElementById('pacote-resumo').style.display = 'none';
   document.getElementById('btn-confirmar-pacote').disabled = true;
   switchAbaAvulsa('unitaria');
@@ -7711,6 +7729,7 @@ function abrirModalVendaAvulsa(){
   document.getElementById('pacote-comprador').value = '';
   document.getElementById('pacote-codigo').value = '';
   document.getElementById('pacote-recebido').value = '';
+  _setDataAvulsa();
   document.getElementById('pacote-resumo').style.display = 'none';
   document.getElementById('btn-confirmar-pacote').disabled = true;
   switchAbaAvulsa('unitaria');
@@ -7859,7 +7878,7 @@ function confirmarVendaPacote(){
   var lucroPacote = tp.lucro;    // venda − custo
   var recebido = parseFloat(document.getElementById('pacote-recebido').value)||0;
   var saldo = parseFloat((recebido - total).toFixed(2));
-  var dataVenda = new Date().toISOString();
+  var dataVenda = _lerDataAvulsa('pacote-data');
 
   // Marca cada item como Vendido no inventário
   var batchItems = [];
@@ -7905,30 +7924,8 @@ function confirmarVendaPacote(){
     reciboUrl:'', maletasFechadas:[], itensVendidos:registro.itensVendidos||[]
   });
 
-  // Se houver saldo devedor, registra no Financeiro
-  if(saldo < 0){
-    var lancamento = {
-      id: Date.now(),
-      data: dataVenda,
-      revendedor: comprador,
-      descricao: 'Venda avulsa — '+_pacoteItens.length+' item(s)',
-      valor: Math.abs(saldo),
-      valorPago: 0,
-      saldo: Math.abs(saldo),
-      pago: false,
-      fechamentoId: registro.id
-    };
-    if(!window.historicFinanceiro) window.historicFinanceiro = [];
-    window.historicFinanceiro.unshift(lancamento);
-    syncDrive({action:'addLancamentoFinanceiro',
-      id: lancamento.id, data: lancamento.data,
-      revendedor: comprador,
-      descricao: lancamento.descricao,
-      valor: lancamento.valor,
-      valorPago: 0, saldo: lancamento.valor,
-      pago: false, fechamentoId: registro.id
-    });
-  }
+  // Financeiro: sempre registra (dívida = total da venda; pagamento = o que já recebeu)
+  _lancarFinanceiroAvulsa(registro,comprador,'Venda avulsa — '+_pacoteItens.length+' item(s)',total,recebido,dataVenda);
 
   atualizarCache();
   fecharModal('modal-venda-avulsa');
@@ -8026,6 +8023,22 @@ function buscarItemAvulsa(){
   }
 }
 
+// Venda avulsa no Financeiro (sempre, mesmo quitada): a dívida é o valor TOTAL da venda e o que o cliente já pagou entra como
+// pagamento "Recebido na venda" — mesmo padrão das vendas avulsas antigas. Assim a conta do cliente aparece no Financeiro (quitada ou em aberto).
+function _lancarFinanceiroAvulsa(registro, comprador, descricao, total, recebido, dataVenda){
+  total = parseFloat(pN(total).toFixed(2));
+  var pago = Math.min(Math.max(parseFloat(pN(recebido).toFixed(2)),0), total);
+  if(!(total>0)) return;
+  if(!window.historicFinanceiro) window.historicFinanceiro=[];
+  var div={id:registro.id+1,data:dataVenda,revendedor:comprador,descricao:descricao,valor:total,valorPago:0,saldo:total,pago:false,fechamentoId:registro.id};
+  window.historicFinanceiro.unshift(div);
+  syncDrive({action:'addLancamentoFinanceiro',id:div.id,data:div.data,revendedor:comprador,descricao:div.descricao,valor:total,valorPago:0,saldo:total,pago:false,fechamentoId:registro.id});
+  if(pago>0){
+    var pg={id:registro.id+2,data:dataVenda,revendedor:comprador,descricao:'Recebido na venda',valor:pago,valorPago:pago,saldo:0,pago:true,fechamentoId:'pagamento'};
+    window.historicFinanceiro.unshift(pg);
+    syncDrive({action:'addLancamentoFinanceiro',id:pg.id,data:pg.data,revendedor:comprador,descricao:pg.descricao,valor:pago,valorPago:pago,saldo:0,pago:true,fechamentoId:'pagamento'});
+  }
+}
 function confirmarVendaAvulsa(){
   if(!_avulsaItem){showToast('Nenhum produto selecionado','warning');return;}
   var valor=parseFloat(document.getElementById('avulsa-valor').value)||0;
@@ -8036,7 +8049,7 @@ function confirmarVendaAvulsa(){
   var valorFinal=Math.max(0,valor-desconto);
   var saldo=recebido-valorFinal;
 
-  var dataVenda=new Date().toISOString();
+  var dataVenda=_lerDataAvulsa('avulsa-data');
   var idx=inventory.findIndex(function(i){return i.rowId===_avulsaItem.rowId;});
   if(idx!==-1){
     inventory[idx].Status='Vendido';
@@ -8060,17 +8073,8 @@ function confirmarVendaAvulsa(){
     valorConsignado:registro.valorConsignado,valorDevolvido:0,valorVendido:valorFinal,
     comissao:0,lucro:lucro,reciboUrl:'',maletasFechadas:[]});
 
-  // Se houver saldo devedor, registra no Financeiro
-  if(saldo<0){
-    var lanc={id:Date.now()+1,data:dataVenda,revendedor:comprador,
-      descricao:'Venda unitária — '+(_avulsaItem.Descricao||_avulsaItem.Codigo),
-      valor:Math.abs(saldo),valorPago:0,saldo:Math.abs(saldo),pago:false,fechamentoId:registro.id};
-    if(!window.historicFinanceiro) window.historicFinanceiro=[];
-    window.historicFinanceiro.unshift(lanc);
-    syncDrive({action:'addLancamentoFinanceiro',id:lanc.id,data:lanc.data,
-      revendedor:comprador,descricao:lanc.descricao,valor:lanc.valor,
-      valorPago:0,saldo:lanc.valor,pago:false,fechamentoId:registro.id});
-  }
+  // Financeiro: sempre registra (dívida = valor da venda; pagamento = o que já recebeu)
+  _lancarFinanceiroAvulsa(registro,comprador,'Venda unitária — '+(_avulsaItem.Descricao||_avulsaItem.Codigo),valorFinal,recebido,dataVenda);
 
   atualizarCache();
   fecharModal('modal-venda-avulsa');
